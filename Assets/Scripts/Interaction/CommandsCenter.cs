@@ -52,6 +52,7 @@ public class CommandsCenter : MonoBehaviour
     // AddInteractives changed to involve cases that are multi part
     public void AddInteractives(Interactive interactive) => _interactivesDic.TryAdd(interactive.name, interactive);//_interactivesDic.Add(interactive.name, interactive);
     public void RemoveInteractives(string name) => _interactivesDic.Remove(name);
+    public Interactive GetInteractive(string name) => _interactivesDic.TryGetValue(name, out Interactive i) ? i : null;
     public void Set_instruction(string data)
     {
         if (CommandsAreDone) StopAllCoroutines();

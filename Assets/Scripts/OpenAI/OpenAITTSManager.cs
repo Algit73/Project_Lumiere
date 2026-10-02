@@ -6,6 +6,14 @@ using OpenAI.Audio;
 using OpenAI.Models;
 using UnityEngine;
 
+// NOTE: we deliberately call AudioEndpoint.GetSpeechAsync() directly instead of the
+// obsolete CreateSpeechAsync()/CreateSpeechStreamAsync() wrappers. Those wrappers pass a
+// non-null internal callback into GetSpeechAsync() even when the caller wants no streaming
+// callback, which forces the request into PCM streaming mode and then does
+// `partialClipCallback.Invoke(...)` on the caller's null Action — an SDK bug that throws an
+// unhandled NullReferenceException deep in an unawaited continuation (and appears to also
+// leak the SpeechClip's native buffers, since disposal never runs on that failure path).
+
 public class OpenAITTSManager : MonoBehaviour
 {
     [Header("OpenAI Config (optional)")]
@@ -24,6 +32,15 @@ public class OpenAITTSManager : MonoBehaviour
     private OpenAIClient client;
     private AudioSource audioSource;
     private CancellationTokenSource ttsCts;
+
+    /// <summary>
+    /// True from the moment <see cref="Speak"/>/<see cref="SpeakAsync"/> is called until playback
+    /// actually finishes — covers the network round-trip BEFORE <c>AudioSource.Play()</c> is
+    /// reached, not just the time the clip is actually playing. Without this, <see cref="IsPlaying"/>
+    /// reads false for the whole fetch (often 1-3+ seconds), so anything waiting on "!IsPlaying"
+    /// to mean "done speaking" falls through instantly instead of waiting for speech to even start.
+    /// </summary>
+    private bool _isFetching;
 
     private void Awake()
     {
@@ -65,8 +82,43 @@ public class OpenAITTSManager : MonoBehaviour
         speed = Mathf.Clamp(newSpeed, 0.25f, 4f);
     }
 
-    /// <summary>True while the AudioSource is playing TTS audio.</summary>
-    public bool IsPlaying => audioSource != null && audioSource.isPlaying;
+    /// <summary>True while fetching speech audio (live SpeakAsync in flight) or while it's actually playing.</summary>
+    public bool IsPlaying => _isFetching || (audioSource != null && audioSource.isPlaying);
+
+    /// <summary>
+    /// Synthesizes speech audio WITHOUT playing it, for background pre-warming
+    /// (see <see cref="FindObjectSessionPool"/>). Returns the decoded clip plus the
+    /// SDK's on-disk cache path (mp3) so the caller can copy it into persistent storage.
+    /// </summary>
+    public async Task<(AudioClip clip, string cachePath)> SynthesizeAsync(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            Debug.LogWarning("OpenAI TTS: text is empty.");
+            return (null, null);
+        }
+
+        try
+        {
+            var model = useHighDefinitionModel ? Model.TTS_1HD : Model.TTS_1;
+            var request = new SpeechRequest(text, model, voice, responseFormat, speed);
+            using var speechClip = await client.AudioEndpoint.GetSpeechAsync(request);
+            return (speechClip?.AudioClip, speechClip?.CachePath);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"OpenAI TTS synth error: {ex.Message}");
+            return (null, null);
+        }
+    }
+
+    /// <summary>Plays a previously synthesized clip (e.g. from <see cref="SynthesizeAsync"/>) through this manager's AudioSource.</summary>
+    public void PlayClip(AudioClip clip)
+    {
+        if (clip == null || audioSource == null) return;
+        audioSource.clip = clip;
+        audioSource.Play();
+    }
 
     public async Task SpeakAsync(string text)
     {
@@ -76,6 +128,9 @@ public class OpenAITTSManager : MonoBehaviour
             return;
         }
 
+        // Set synchronously, before the first await, so IsPlaying already reads true on the very
+        // next frame after Speak() is called — not just once the fetch finishes.
+        _isFetching = true;
         try
         {
             ttsCts?.Cancel();
@@ -85,8 +140,8 @@ public class OpenAITTSManager : MonoBehaviour
             var model = useHighDefinitionModel ? Model.TTS_1HD : Model.TTS_1;
             var request = new SpeechRequest(text, model, voice, responseFormat, speed);
 
-            var result = await client.AudioEndpoint.CreateSpeechAsync(request, ttsCts.Token);
-            var clip = result?.Item2;
+            using var speechClip = await client.AudioEndpoint.GetSpeechAsync(request, cancellationToken: ttsCts.Token);
+            var clip = speechClip?.AudioClip;
 
             if (clip == null)
             {
@@ -100,6 +155,10 @@ public class OpenAITTSManager : MonoBehaviour
         catch (Exception ex)
         {
             Debug.LogError($"OpenAI TTS error: {ex.Message}");
+        }
+        finally
+        {
+            _isFetching = false;
         }
     }
 }

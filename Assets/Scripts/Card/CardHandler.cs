@@ -235,6 +235,30 @@ public class CardHandler : MonoBehaviour
 
 
 
+    /// <summary>
+    /// Immediately destroys a slot's cloned preview and disables its dedicated camera — synchronous,
+    /// unlike <see cref="ResetImage"/> (a coroutine with a 1-second delay before disabling the
+    /// camera). That delay can be cut off by a scene transition/MonoBehaviour destruction before it
+    /// completes, leaving the camera active and rendering its own empty clear color indefinitely —
+    /// visible as a stray solid-color square at the camera's viewport rect. Use this wherever a
+    /// slot must be guaranteed clear right now (e.g. before a scene switch), not just eventually.
+    /// </summary>
+    public void ForceHideImmediate(int imageNum)
+    {
+        if (_objectsInCard[imageNum] != null)
+        {
+            Destroy(_objectsInCard[imageNum].gameObject);
+            _objectsInCard[imageNum] = null;
+        }
+
+        switch (imageNum)
+        {
+            case 0: camTr1.gameObject.SetActive(false); break;
+            case 1: camTr2.gameObject.SetActive(false); break;
+            case 2: camTr3.gameObject.SetActive(false); break;
+        }
+    }
+
     public static Transform[] ObjectsInCard { get => _objectsInCard; }
     public IEnumerator ResetImage(int imageNum)
     {

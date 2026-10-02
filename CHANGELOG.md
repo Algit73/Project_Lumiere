@@ -7,6 +7,569 @@ Format:
 - Each release or working milestone should include `Added`, `Changed`, `Fixed`, and `Notes` when relevant.
 - Dates use `YYYY-MM-DD`.
 
+## [2026-10-20] Fix — Corrected Button Mixup: Hint Button (Not Replay) Moved to Nav Bar
+
+### Changed
+
+- **Reverted the previous turn's move of the Replay button** — that was the wrong button. The
+  Replay button is restored to its original spot inside the speech bubble's `ControlsRow`
+  (`SpeechBubbleUI.cs`), unchanged from before. What actually needed to move was the **hint**
+  button: previously a tiny 36x36 gold corner badge on the bubble panel, easy to miss and hard to
+  tap. It's now a full-size (`72x72`) button in `DialogueNavigationUI`'s bottom bar, centered
+  between the ◀ ▶ story arrows — `SpeechBubbleUI.ShowHintButton()/HideHintButton()/OnHintClicked`
+  and its `SinusoidalGlowEffect` wiring are gone from `SpeechBubbleUI` entirely and now live on
+  `DialogueNavigationUI` instead (`ShowHintButton()/HideHintButton()`, new `OnHint` event).
+  `FindObjectTask` wires `_navUI.OnHint` instead of `_bubble.OnHintClicked`, and its three
+  `ShowHintButton()/HideHintButton()` call sites now go through `_navUI` instead of `_bubble`.
+- Unlike the arrows, the hint button's visibility is NOT tied to `RefreshButtons()`/the normal
+  show cycle — it only appears via explicit `ShowHintButton()` (after enough wrong guesses) and
+  hides via `HideHintButton()`. Since `_navUI` persists across sessions (unlike `_bubble`, which
+  is destroyed and recreated each time), `Begin()` now explicitly calls `_navUI.HideHintButton()`
+  before showing nav for a new session — otherwise a hint shown but never used in a previous
+  session would still be showing in the next one.
+
+## [2026-10-20] Fix — Glow Still Not Visible, Replay Button Moved to Nav Bar
+
+### Fixed
+
+- **Glow still didn't show after the previous crash/keyword fix**: two more bugs in
+  `GlowEffect.EnsureMaterial()`. (1) It called `GetComponent<Renderer>()` on exactly the GameObject
+  the component lives on — but most item prefabs have the actual mesh (and its `Renderer`) on a
+  *child* under an empty root transform, the same transform `Interactive`/`GlowEffect` are on, so
+  it found nothing. Changed to `GetComponentInChildren<Renderer>()`. (2) `glowMaterialIndex`
+  defaulted to `1`, assuming a dedicated second "glow" material slot — most props only have one
+  material (index 0), so the bounds check failed and it silently gave up. Now clamps into whatever
+  range the renderer's materials array actually has, so a single-material item glows on that one
+  material instead of requiring a second slot it doesn't have. Also added a `Debug.Log` in
+  `Activate()` reporting whether a material was actually resolved, to make this directly visible in
+  the console next time instead of a silent no-op.
+
+### Changed
+
+- **Replay button moved out of the speech bubble into the bottom nav bar**: it used to be a 42x42
+  button crammed next to the speed slider inside the bubble panel's `ControlsRow` — small and
+  oddly placed. It's now a full-size (`72x72`) button in `DialogueNavigationUI`, centered between
+  the ◀ ▶ story arrows, wired as a new `OnReplay` event (`FindObjectTask` forwards it to
+  `SpeechBubbleUI.ReplayCurrentLine()`, a new public wrapper around the existing private
+  `SpeakCurrentLine()`). Hidden together with the arrows whenever "Look Around" replaces them. The
+  old in-bubble button is no longer built in the code-built hierarchy path; `SpeechBubbleUI`'s
+  `_replayButton` field remains only for prefab-based wiring.
+
+## [2026-10-19] Fix — GlowEffect Never Actually Glowed
+
+### Fixed
+
+- **`GlowEffect.Activate()` silently crashed when called the same frame the component was added**:
+  `Start()` resolves `glowMaterial`, but Unity defers a runtime-`AddComponent()`ed script's own
+  `Start()` until its next update — `FindObjectTask.OnHintRequested()` calls `Activate()`
+  immediately after `AddComponent<GlowEffect>()`, so `glowMaterial` was still null, and
+  `set_material_transparent(true)` threw a `NullReferenceException` on `glowMaterial.renderQueue`
+  before the glow coroutine ever started. Extracted the material lookup into `EnsureMaterial()`,
+  called from both `Start()` and the top of `Activate()` (idempotent), so activating immediately
+  after adding the component now works.
+- **Emission was never actually enabled on the material**: setting `_EmissionColor` via script does
+  nothing visually unless the shader's emission feature is turned on for that material (normally
+  done by checking "Emission" in its Inspector) — invisible on any material that's never had that
+  touched, which every runtime-`AddComponent`ed case hits by definition. `EnsureMaterial()` now
+  also calls `glowMaterial.EnableKeyword("_EMISSION")` and sets
+  `globalIlluminationFlags = RealtimeEmissive`.
+
+## [2026-10-19] Added — Lumiere Button Hidden During Find Object, Glow-Then-Reveal Hint Flow
+
+### Added
+
+- **`FindObjectTask.lumiereButtonRef`** (`[SerializeField] GameObject`): optional. Assign the
+  scene's "Lumiere_Button" here — hidden for the duration of a Find Object session (`Begin()`)
+  and restored when it ends (`FinishSession()`). Leave unassigned if this scene has no such button
+  — falls back to `GameObject.Find("Lumiere_Button")`, cached the first time it's found (active)
+  since `GameObject.Find()` can't find it again once hidden.
+- **GlowEffect attached at runtime to only the current target item**, not pre-authored on every
+  find-able item in the scene: `OnHintRequested()` checks `GetComponent<GlowEffect>()` on the
+  resolved target and `AddComponent<GlowEffect>()`s one on the spot if it's missing. Cleaned up in
+  `FinishSession()` — destroyed if it was added at runtime, left in place (just deactivated) if the
+  item already had one authored.
+- **Glow-then-reveal hint flow**, replacing the old open-ended "click for an increasingly specific
+  text hint" loop: the hint button (still shown after `wrongAttemptsForHint` wrong taps, default 3)
+  is now a one-shot "reveal" — clicking it:
+  1. Makes the target item glow in the 3D scene via its own `GlowEffect` component
+     (`OnHintRequested()` looks it up through the new `CommandsCenter.GetInteractive(name)`) and
+     tells the player to look for the glow and try again (`KitchenFindGame.BuildGlowRevealMessage`).
+  2. If that next tap is also wrong, `HandleWrongTap()` now checks a `_revealArmed` flag and routes
+     to `RevealItemInHud()` instead of another spatial nudge — the item is shown directly in the
+     HUD slot (reusing the same `ShowTappedItemThenReposition()` path a real tap would use) with a
+     dedicated message (`KitchenFindGame.BuildFullRevealMessage`) inviting the player to tap it.
+  The glow stays lit until the real correct tap; `FinishSession()` now explicitly deactivates it
+  (nothing else in the teardown path touches a component living on the world item itself) and
+  resets `_revealArmed`.
+- **`CommandsCenter.GetInteractive(string name)`**: public lookup into the private
+  `_interactivesDic`, needed so `FindObjectTask` can reach the target `Interactive`'s `GlowEffect`
+  without the dictionary itself being exposed.
+
+## [2026-10-18] Fix — NPC Drifted Off Staging Point, Object_2 Kept Showing Picked Item
+
+### Fixed
+
+- **NPC landed at a seemingly random spot instead of the assigned staging point**: `PauseNPC()`
+  disabled `NPCWander`, but the actual movement is driven by a separate `CharacterMover` component
+  with its own `Update()` that keeps applying whatever axis/target `NPCWander` last gave it via
+  `SetInput()` — disabling `NPCWander` only stops it from calling `SetInput()` again, it doesn't
+  zero that cached input. The "paused" NPC kept walking on that stale input every frame, so right
+  after `Begin()` set its transform to `npcStagingPoint`, `CharacterMover.Update()` dragged it away
+  again on the very next frame. `PauseNPC()` now zeroes `CharacterMover`'s input and disables the
+  component outright (re-enabled in `ResumeNPC()`), so the NPC can't move at all while staged —
+  every NPC now reliably lands on the exact same assigned point, not wherever its residual
+  momentum happened to carry it.
+- **Object_2 kept showing the tapped item after a correct guess**: the HUD slot was only cleared
+  in `FinishSession()`, which doesn't run until the success line finishes playing in the bubble —
+  so the picked item sat there for the whole congratulatory message. `HandleCorrectTap()` now
+  clears it immediately via `CardHandler.ForceHideImmediate()` the instant the guess is confirmed
+  correct; `FinishSession()`'s existing clear stays as a no-op safety net for the HUD-hide case.
+
+## [2026-10-18] Fix — HUD Disappeared Before Bubble on Correct Guess
+
+### Fixed
+
+- **HUD vanished the instant the right item was tapped, well before the bubble's success line
+  finished**: `LateUpdate()`'s HUD self-heal was keyed off `_guessingActive`, but
+  `HandleCorrectTap()` calls `StopGuessing()` (clearing `_guessingActive`) immediately, while the
+  success message still has to play in the bubble and `FinishSession()` doesn't run until that
+  completes — so the self-heal force-closed the HUD a full response ahead of the bubble. Added a
+  separate `_hudShouldBeVisible` flag (true from `EnterGuessingPhase()`, false only once
+  `FinishSession()` tears both down) and keyed the self-heal off that instead — HUD and bubble now
+  disappear together.
+
+## [2026-10-18] Fix — ARDialogueFader Stuck Black After Find Object Ends
+
+### Fixed
+
+- **`ARDialogueFader` stayed visible (solid black) after a Find Object session ended**:
+  `ARDialogueMode.FadeOutThen()` faded to black, ran its callback (which calls
+  `SceneTransitionManager.Instance.ReturnHome()`), and deliberately never faded back in — on the
+  assumption that the scene load it triggers destroys this fader and a fresh, hidden one renders
+  in its place. That assumption breaks whenever `SceneTransitionManager.Instance` is `null` (e.g.
+  testing a 3D scene like House directly, without having gone through the AR scene's `GoTo()`
+  hand-off first) — `ReturnHome()` then silently no-ops, no scene load ever happens, and the fader
+  is left permanently opaque with `blocksRaycasts = true`, swallowing all input.
+  `FadeOutThen()` now unconditionally fades back in after its callback runs. If a real scene load
+  does happen inside the callback, this fade-back-in coroutine is destroyed along with the old
+  scene before it matters — harmless. If no scene load happens, the cover reliably lifts instead
+  of staying stuck.
+
+### Notes
+
+- This only fixes the fader getting stuck; it doesn't address the underlying scene-topology
+  question (Main Scene vs. Focus Scene) — right now there is no real AR scene wired into this
+  test setup, so there's nothing yet to verify about the fader's cross-scene lifecycle beyond
+  "it does not get stuck." Once an actual AR ↔ 3D scene hand-off exists, confirm the fader still
+  behaves correctly across the real transition (a fresh `ARDialogueMode`/fader per scene, per
+  `FindObjectTask.Awake()`'s auto-create-on-this-GameObject pattern, should already do the right
+  thing — each scene's fader starts hidden via `BuildFaderCanvas()`).
+
+## [2026-10-17] Fix — HUD Self-Healing Hide, Other NPCs' Floating Icons Hidden, NPC Staging Position
+
+### Added
+
+- **`FindObjectTask.npcStagingPoint`** (`[SerializeField] Transform`): optional. Place an empty
+  Transform anywhere in the scene that won't block the player's view and assign it here — the
+  chosen NPC is moved there (position + rotation) right before camera framing in `Begin()`, and
+  moved back to its original spot during `FinishSession()`'s teardown. Not required; if left
+  unassigned, behavior is unchanged (NPC stays wherever it already was).
+
+### Fixed
+
+- **HUD still briefly visible on first "Find Object" click**: rather than trust every possible
+  activation path (reparenting into `DialogueStack`, a stray activation, a timing race before
+  `Awake()`'s direct-reference hide takes effect) to never transiently show it, `LateUpdate()` now
+  self-heals every frame — if `HUD_Selected_Objects` is active while `_guessingActive` is false, it
+  gets force-closed immediately, regardless of what activated it or why.
+- **Other (frozen/hidden) NPCs' floating "?" icons stayed visible**: `FreezeOtherNPCs()` disables
+  renderers/`CharacterController` on each non-chosen NPC, but the floating icon lives outside that
+  hierarchy (a separate object `CharacterAgent` controls, not a child of it) — disabling renderers
+  never touched it. Now calls `agent.HideIcon()` for every frozen NPC, restored via
+  `ShowIcon(TaskType.Find)` in `RestoreOtherNPCs()`.
+
+### Notes
+
+- Icon restoration (both the chosen agent's and other frozen NPCs') unconditionally calls
+  `ShowIcon(TaskType.Find)` rather than restoring each NPC's actual prior visibility state —
+  `NPCFloatingIcon` doesn't expose a way to query whether it was visible before, so this doesn't
+  respect whatever random per-NPC roll `LumiereSceneDirector` originally made. Reasonable for now;
+  revisit if that distinction matters later.
+
+## [2026-10-16] Fix — HUD Reveal Timing Was Wrong, Not Missing: Should Show at "Look Around", Not First Tap
+
+### Clarified requirement
+
+`HUD_Selected_Objects` should become visible as soon as "Look Around" is tapped (empty, before any
+guess), stay visible for the rest of guessing, and hide again only once the session concludes — not
+gated behind the player's first actual tap, which is what was built. "Invisible after the bubble
+appears" was accurately describing that gap: before any tap, the code correctly left HUD in its
+default-hidden state, which just didn't match the actual intended timing.
+
+### Changed
+
+- **`EnterGuessingPhase()` now reveals `HUD_Selected_Objects` immediately** (right when "Look
+  Around" is tapped), instead of `ShowTappedItemThenReposition()` doing it only after the first tap
+  actually lands. `FinishSession()`'s hide-on-conclude was already correct and is unchanged.
+
+## [2026-10-15] Fix — Bubble Position Was Event-Triggered, Not State-Driven (Found via User Diagnosis)
+
+### Root cause (confirmed by directly toggling HUD_Selected_Objects active in the Inspector during Play)
+
+`HUD_Selected_Objects`'s own position is fixed at the stack's top anchor (`Y=0`, always). The
+*bubble* is the one that moves — to `Y=0` (HUD's spot) when HUD is inactive, or below HUD's actual
+height when it's active — but `RepositionBubbleInStack()` was only called from specific trigger
+points in `FindObjectTask` (spawn, `EnterGuessingPhase()`, after a tap). Any OTHER change to HUD's
+active state — existing Card code this script doesn't control, or simply toggling the Inspector
+checkbox by hand to test — left the bubble stuck at its last-computed position while HUD jumped to
+its own fixed spot, landing both exactly on top of each other.
+
+### Fixed
+
+- **`RepositionBubbleInStack()` now runs every frame from `LateUpdate()`** (alongside the existing
+  live face-PiP repositioning) instead of only at specific trigger points — state-driven, not
+  event-triggered. The bubble now always reflects `HUD_Selected_Objects`'s actual current active
+  state, regardless of what changed it or when.
+
+## [2026-10-14] Fix — HUD Visible-Flash Root Cause: GameObject.Find() Is a Timing Race, Not Just an Active-Only Search
+
+### Root cause
+
+Every prior fix in this area (retry loop, caching after first find, etc.) patched a symptom of the
+same underlying problem: `FindObjectTask` was locating `HUD_Selected_Objects` via
+`GameObject.Find()` in `Start()`. That's inherently a **timing race** — nothing guarantees the
+object is already instantiated/active at the exact moment `Find()` runs, and `Find()` only searches
+active objects regardless. For however many frames that race takes to resolve, `HUD_Selected_Objects`
+is genuinely visible in its original, un-hidden state — not a logic bug "putting it somewhere else",
+just nothing hiding it yet.
+
+### Added
+
+- **`FindObjectTask.hudSelectedObjectsRef`**: a direct `[SerializeField] GameObject` Inspector
+  reference — drag `HUD_Selected_Objects` into it directly in the Editor. A serialized reference is
+  resolved during scene deserialization, before any script's `Awake()` runs, so hiding it via this
+  reference in `Awake()` is guaranteed to happen before the first frame ever renders — zero race,
+  zero visible flash, regardless of initialization order. **Requires one manual Editor step**: open
+  the scene, select the `FindObjectTask` component, and assign this field. Falls back to the old
+  `GameObject.Find()` + retry-loop behavior (timing-dependent, possible brief flash) if left empty.
+
+## [2026-10-13] Fix — HUD Never Reappeared: GameObject.Find() Doesn't See Deactivated Objects
+
+### Fixed
+
+- **`HUD_Selected_Objects` never showed up again once hidden** — `GameObject.Find()` only searches *active* GameObjects in the scene. The moment `EnsureDialogueStackParent()` deactivates it, every subsequent `GameObject.Find("HUD_Selected_Objects")` call (in `ShowTappedItemThenReposition()`, `FinishSession()`, `RepositionBubbleInStack()`) silently returns `null`, so the re-show call had nothing to activate — the hide was permanent from that point on. Fixed by caching the reference once (`FindObjectTask._hudSelectedObjects`) the first time it's found, and using that cached reference everywhere instead of re-finding it by name; the only remaining `GameObject.Find(HudSelectedObjectsName)` call is the initial lookup inside `EnsureDialogueStackParent()`.
+
+## [2026-10-12] Fix — HUD Hide-Race + PiP Now Locks Onto iconAnchor Instead of Bounds Heuristic
+
+### Fixed
+
+- **`HUD_Selected_Objects` briefly visible on Focus Scene start, then disappearing**: `EnsureDialogueStackParent()` (called once from `Start()`) could run before `HUD_Selected_Objects` actually existed yet, since Unity doesn't guarantee `Start()` execution order between different scripts — a failed `GameObject.Find` that early meant the hide never happened until `SpawnBubble()` tried again much later, during which the player saw it in its original visible state. Fixed by retrying across up to 60 frames (`FindObjectTask.EnsureDialogueStackParentRetrying()`, a coroutine) instead of attempting once.
+
+### Changed
+
+- **`PositionFacePiPCamera()` now locks its focus point onto `CharacterAgent.iconAnchor`** when assigned, instead of inferring "the head" from a fraction of the NPC's generic bounds height. `iconAnchor` is already the trusted, per-character-calibrated "above the head" reference point used elsewhere in this codebase (floating icon, speech bubble anchoring) — precisely because bounds/collider-based head inference is unreliable across different rigs (the bounds heuristic was very likely the cause of the reported "capsule/cube on their head" framing). Falls back to the humanoid head bone, then a bounds estimate, only for a character with no `iconAnchor` assigned. Camera distance still scales from the NPC's actual bounds height via the same FOV math as before, so framing remains size-appropriate regardless of the focus-point source.
+
+## [2026-10-11] Fix — Face PiP Framing Now Bounds-Based (Scales to NPC Size), Not a Fixed Distance
+
+### Fixed
+
+- **`FindObjectTask.PositionFacePiPCamera()` rewritten to reuse `ComputeCameraPose()`'s bounds-based, FOV-driven distance approach** (used for the main dialogue camera) instead of a fixed world-unit `facePiPDistance` + `Animator` humanoid head-bone lookup. A fixed distance frames wildly differently depending on the NPC's actual size — reasonable for a human, but far too distant to fill the frame for a small character (e.g. an animal NPC), which is the likely reason the PiP "doesn't show the face" for some characters. It also silently fell back to the NPC's whole-body bounds center (not the face) for any non-humanoid `Animator`, since the head-bone lookup only works for `Animator.isHuman` rigs.
+- New approach: frames the **top slice of the NPC's actual bounds** (`facePiPHeadHeightFraction`, default 0.2 = top 20% of total height) and computes camera distance from that slice's size via FOV math (`facePiPScreenFillFraction`, `facePiPMinDistance`/`facePiPMaxDistance` clamp) — scales correctly for any character size or rig type (humanoid or not), since it never depends on bone lookups. Replaces the removed `facePiPDistance` field; `facePiPVerticalOffset` now shifts the aim point from the head-slice's own center rather than from a bone position.
+- Still live-tunable in Play mode via `LateUpdate()` (unchanged) — drag `facePiPHeadHeightFraction`/`facePiPScreenFillFraction`/`facePiPFieldOfView`/`facePiPVerticalOffset` on the `FindObjectTask` Inspector while testing to dial in framing per-character.
+
+## [2026-10-10] Fix — Card-Preview Cameras Are Independent of the UI Stack; HUD Visibility Now Explicit
+
+### Root cause found
+
+`CardHandler.SetImage()` parents the cloned 3D object preview directly to `camTr1`/`camTr2`/`camTr3` —
+**dedicated `Camera` GameObjects**, each rendering only its own object via a layer-restricted
+culling mask, composited onto the screen through the **camera's own Viewport Rect** (normalized
+screen coordinates). This is entirely independent of `HUD_Selected_Objects`'s `RectTransform`. All
+the `DialogueStack` repositioning work only ever moved the "Glow" background decoration — the
+actual rendered card content has been sitting in its own fixed, untouched screen position the
+whole time. This also explains the black square: `CardHandler.ResetImage()` is a coroutine with a
+**1-second delay** between destroying the cloned object and disabling its camera — a delay that can
+get cut off by the scene transition immediately following `FinishSession()`, leaving the camera
+active and rendering its own empty clear color (solid black) indefinitely at its fixed viewport rect.
+
+### Added
+
+- **`CardHandler.ForceHideImmediate(int)`**: synchronous equivalent of `ResetImage()` — destroys the
+  cloned preview and disables its camera in the same call, no coroutine, no delay, cannot be cut off
+  mid-way by a scene transition.
+
+### Changed
+
+- **`FindObjectTask`** now calls `ForceHideImmediate()` instead of the `ResetImage()` coroutine at
+  both `EnterGuessingPhase()` and `FinishSession()`.
+- **`HUD_Selected_Objects`'s visibility is now explicitly managed** rather than assumed to be
+  handled by existing Card code (that assumption was wrong — it was visible even during the story
+  phase, before any tap). `EnsureDialogueStackParent()` hides it immediately after building the
+  stack; `ShowTappedItemThenReposition()` reveals it once a tapped item is actually in it;
+  `FinishSession()` hides it again.
+- **`EnsureDialogueStackParent()` now runs in `FindObjectTask.Start()`**, not lazily on first bubble
+  spawn — previously `HUD_Selected_Objects` rendered at its original authored position for however
+  long `Begin()`/`SpawnBubble()` took to run (camera tween + fades), then visibly jumped to the
+  stack position once that finally happened. Running it at scene start means the player never sees
+  the "before" position.
+
+### Notes
+
+- **Not yet fixed**: the card preview's camera viewport rect itself (wherever `camTr2` is configured
+  to render on screen) is still independent of the bubble/HUD stack position — reasonable now that
+  `HUD_Selected_Objects` starts hidden and only reveals once populated, but if the *camera's*
+  rendered content needs to visually align with the (now correctly positioned) HUD background, that
+  viewport rect would need to be read/repositioned too. Not attempted this pass — flagging it in
+  case the rendered object still doesn't visually sit inside the HUD panel correctly.
+
+## [2026-10-09] Face PiP — Full Teardown Instead of Disable, Live Framing Tuning in Play Mode
+
+### Changed
+
+- **`TeardownFacePiP()` now fully destroys the PiP camera and `RenderTexture`** (`Destroy()` + `RenderTexture.Release()`) instead of just disabling the camera — more defensive regardless of the exact mechanism behind a reported leftover black square after finishing a session; guarantees no stale camera/render-surface state can persist across a session boundary. `SetupFacePiP()` rebuilds both fresh next session. Also added to `OnDestroy()` as a safety net (RenderTexture is a plain object, not scene content — scene unload alone won't release it).
+- **Face PiP framing is now live-tunable in Play mode**: added `FindObjectTask.LateUpdate()`, which re-reads `facePiPDistance`/`facePiPFieldOfView`/the new `facePiPVerticalOffset` every frame while guessing is active and re-applies them to the camera. These are ordinary `[SerializeField]` Inspector fields, so they can now be dragged during Play mode (select the `FindObjectTask` GameObject while testing) and see the framing update immediately — a practical way to dial in "doesn't show the face" without a code-change-and-retest round trip each time.
+
+## [2026-10-08b] Revert — HUD_Selected_Objects Resize Was Wrong, Its 220px Height Is Load-Bearing
+
+### Fixed
+
+- **Reverted the `HUD_Selected_Objects` screen-percentage resize from the previous entry.** That resize (down to `Screen.height * 0.12` etc.) was based on an incorrect assumption that its fixed 1200×220px was an unadapted legacy size dominating small screens. It isn't — `CardHandler`'s card-preview rendering (the dedicated camera/layer compositing for `Object_1/2/3`) depends on that size to fit its content correctly, and shrinking it broke that rendering (content overflowing/misfit, rendering through the bubble) instead of fixing anything. `EnsureDialogueStackParent()` no longer touches `HUD_Selected_Objects`'s size at all — only its position (top of the shared stack). The now-unused `hudWidthFrac`/`hudHeightFrac` Inspector fields were removed.
+
+## [2026-10-08] Fix — Dialogue Stack Rebuilt Without VerticalLayoutGroup (Explicit Positions)
+
+### Fixed
+
+- **Bubble rendered off-screen / at the bottom instead of below HUD**: `SpawnBubble()` created the bubble's root `GameObject` as a plain `new GameObject(...)` with no `RectTransform`. That used to get one implicitly, because `SpeechBubbleUI` unconditionally added a `Canvas` (which itself requires a `RectTransform`). Since `SpeechBubbleUI` now only conditionally owns a `Canvas` (reusing an ancestor one when hosted in the shared stack), the bubble's root carried a plain `Transform` into a UI/Canvas hierarchy when hosted — which does not anchor/position correctly. Fixed by explicitly giving it a `RectTransform` from creation (`new GameObject(name, typeof(RectTransform))`).
+- **Removed `VerticalLayoutGroup` from `DialogueStack` entirely**, replacing it with directly-computed, explicit positions (`FindObjectTask.RepositionBubbleInStack()`): the bubble's `anchoredPosition.y` is set to `-(hudHeight + spacing)` when `HUD_Selected_Objects` is active, or `0` (right at the stack's anchor point) when it isn't — computed and set directly rather than left to a layout component whose behavior here proved unpredictable to reason about and debug without direct Editor access. Called at bubble spawn, after `EnterGuessingPhase()` resets the HUD card slot, and after a tap populates it (`ShowTappedItemThenReposition()`), since that's when `HUD_Selected_Objects`'s active state changes.
+- **NPC's floating "?" task-eligibility icon hidden for the session**: it was rendering through/behind the bubble since both occupy the same screen region while the NPC stands under it (a separate, pre-existing `NPCFloatingIcon` overlap, unrelated to the HUD stacking work — conflated with it in testing since both showed up as "something behind the bubble"). `CharacterAgent.HideIcon()` at session start, `ShowIcon(TaskType.Find)` restored on `FinishSession()`.
+- **Latent bug fixed in passing**: `FinishSession()`'s deferred `teardown` callback (invoked after an async fade) referenced `_chosenAgent` directly — but `_chosenAgent` is nulled synchronously right after `teardown` is *scheduled*, before the async fade actually completes and invokes it, so `SetTalking()`/`ResumeNPC()` were silently operating on `null` on the async paths. Fixed by capturing `_chosenAgent` into a local (`finishedAgent`) before the field is cleared, and using that inside the closure instead.
+
+## [2026-10-07] Fix — HUD_Selected_Objects's Fixed 1200×220px Size Resized to Screen Percentage
+
+### Fixed
+
+- **`HUD_Selected_Objects` still visually dominated the screen after the `DialogueStack` stacking change** — that change only coordinates *position* (stacking the bubble below it); it never touched `HUD_Selected_Objects`'s own `RectTransform`, which was authored at a fixed **1200×220px**. On a small/differently-scaled test screen, that fixed size alone (same root cause as the bubble's original sizing bug, just on a different element) dominates the screen regardless of where the stack is anchored. Since the stack's `VerticalLayoutGroup` has `Control Child Size` off (children keep their own declared size), this fixed height also directly determined how much vertical space was reserved before the bubble — the actual "still like before" symptom for a *vertical* stack.
+- Fixed in `FindObjectTask.EnsureDialogueStackParent()`: once `HUD_Selected_Objects` is re-parented into the new `DialogueStack`, its `RectTransform.sizeDelta` is now resized to `Screen.width * hudWidthFrac` / `Screen.height * hudHeightFrac` (new Inspector fields, defaults 0.55/0.12), the same screen-percentage pattern already used for the bubble.
+
+### Notes
+
+- Not yet verified: whether `Object_1`/`Object_2`/`Object_3` (children of `HUD_Selected_Objects`) have their own sizing/anchoring that assumes the old 1200×220 parent bounds — if so, shrinking the parent could make them overflow or misalign relative to it. Worth a specific look after this resize is confirmed to fix the dominant-size symptom.
+
+## [2026-10-06] Find Object — Bubble Sized by Screen Percentage, Stacked Dynamically Below HUD
+
+### Root cause update on the "glow" artifact
+
+The large white glow/halo around the bubble (previously attributed to `SpeechBubbleUI`'s
+`Custom/RoundedUI` shader and removed as a precaution) was actually **`HUD_Selected_Objects`'s own
+`Image` component**, using a sprite literally named "Glow", sized 1200×220 and anchored near
+top-center via the (now-removed) legacy `Chat_Container`. It simply overlapped the bubble because
+both sat in the same screen region — nothing to do with `SpeechBubbleUI`'s rendering. Noting this
+so the `RoundedCorners` removal isn't misread as "the" fix for that symptom; it was a reasonable
+simplification on its own but not the actual cause.
+
+### Changed
+
+- **`SpeechBubbleUI` panel sizing switched from `CanvasScaler` reference-resolution scaling to plain
+  screen-percentage sizing**, computed directly from `Screen.width`/`Screen.height` at `Awake()`
+  (`panelWidthFrac`, `panelHeightFrac`, `topMarginFrac`, `helperPanelGapFrac`,
+  `helperPanelHeightFrac`, `facePiPGapFrac`, `facePiPSizeFrac`). The reference-resolution approach
+  (`UIScaling.ConfigureScaler`) was tried twice and reverted twice — it's only predictable when the
+  reference aspect ratio is close to the runtime aspect ratio, and testing swung between a portrait
+  phone target and a small landscape Editor Game view, landing on both "way too big" and "way too
+  small" depending on which axis got matched. `UIScaling.ConfigureScaler()` now just forces plain
+  `ConstantPixelSize` (scaleFactor 1) on every runtime-built canvas, so these percentage-computed
+  pixel values are exactly what lands on screen.
+- **`SpeechBubbleUI` no longer unconditionally owns a `Canvas`.** If parented inside an existing
+  Canvas hierarchy, it reuses that ancestor Canvas instead of creating a redundant nested Overlay
+  canvas (which would ignore parent layout and just re-cover the full screen). Only creates its own
+  Canvas when spawned standalone — the fallback for scenes without the shared hierarchy below.
+- **Bubble now stacks dynamically below `HUD_Selected_Objects`** instead of living in a fixed,
+  independent screen position. `FindObjectTask.EnsureDialogueStackParent()` builds a fresh
+  "DialogueStack" container at runtime (Canvas + `VerticalLayoutGroup`, spacing 20, top-center
+  anchored) — replacing the legacy hand-authored `Chat_Container`, which has been removed from the
+  scene — re-parents the existing `HUD_Selected_Objects` into it, and `SpawnBubble()` adds the
+  bubble as the next sibling. Because Unity's layout groups skip inactive children, and
+  `HUD_Selected_Objects`'s active state is already managed by existing Card code, the two now
+  appear together dynamically: bubble alone at the top while HUD is empty/inactive, HUD-then-bubble
+  once HUD is populated and shown — with zero manual position coordination between them.
+
+### Notes
+
+- If `HUD_Selected_Objects` isn't found in a given scene, `SpawnBubble()` falls back to the original
+  standalone-Canvas bubble behavior, so this doesn't hard-break scenes without that hierarchy.
+- Before deleting `Chat_Container` in the Editor: re-parent `HUD_Selected_Objects` out from under it
+  first (e.g. to directly under `Canvas`) — deleting a parent deletes its children in Unity, and
+  `Object_1/2/3` live under `HUD_Selected_Objects`.
+
+## [2026-10-05] Find Object — Face PiP Hosted in Bubble, Bubble Glow Artifact Removed
+
+### Changed
+
+- **Face PiP moved into `SpeechBubbleUI`** (`ShowFacePiP(RenderTexture)`/`HideFacePiP()`), positioned immediately to the left of the main bubble panel via ordinary RectTransform anchoring, instead of living in its own separate Screen Space Overlay canvas. Answers a design question raised while testing: two independent canvases (even with identical `CanvasScaler` config) made "position the PiP relative to the bubble" awkward to reason about and keep correct — hosting the PiP's `RawImage` inside the bubble's own canvas means it's governed by the same coordinate space and scale factor as the bubble automatically. `FindObjectTask` still owns the `Camera`/`RenderTexture` (that's scene/NPC logic), it just hands the texture to the bubble to display.
+- **Face PiP camera framing zoomed out and recentered**: `facePiPDistance` 0.6 → 1.1, `facePiPFieldOfView` 25° → 35°, and the aim point now sits slightly above the head bone (`+0.08` world units) instead of exactly on it — the head bone commonly sits at the neck/jaw, which was framing a close-up patch of skin instead of the face. Size increased from 140×140 to 160×160 (`SpeechBubbleUI.facePiPSize`).
+
+### Fixed
+
+- **`SpeechBubbleUI` panels no longer use the `Custom/RoundedUI` shader/`RoundedCorners`** for the main bubble or helper panel — they were producing a large white glow/halo extending well beyond the panel once the canvas started using a `CanvasScaler` (previously invisible under Constant Pixel Size). Root cause not fully isolated (the shader's SDF math itself is scale-invariant on inspection; no custom prefab is involved), so rather than keep guessing, removed the custom material/shader entirely — both panels now render as plain solid-color `Image`s with square corners, which is correct at any scale. Revisit rounded corners later if wanted, once Editor access allows live inspection of the actual glow.
+
+## [2026-10-04] Fix — CanvasScaler Math Was a No-Op for the Tested Aspect Ratio + Emoji Tofu Boxes
+
+### Fixed
+
+- **`UIScaling.ConfigureScaler()` previous fix had no visible effect**: it used a fixed `matchWidthOrHeight = 0.5` against a portrait reference resolution (1080×1920). For a screen whose aspect is far from portrait (e.g. a landscape Editor Game view, or a landscape test device) — which the reported screenshot's wide/short framing strongly suggests — that computation lands the resulting scale factor close to **1.0, i.e. effectively no scaling at all**, indistinguishable from having no `CanvasScaler`. Fixed by computing `matchWidthOrHeight` dynamically from the actual runtime screen aspect vs. the reference aspect (match height when the screen is relatively wider than the reference, match width when relatively taller/narrower) — this always shrinks content to fit rather than risking a near-1.0 factor for a mismatched orientation.
+- **Emoji/symbol button glyphs rendering as blank "tofu" boxes**: `✕` (exit), `💡` (hint), `🔊` (replay), and `◀`/`▶` (story nav) are not guaranteed to exist in TMP's default font asset — `💡`/`🔊` in particular are astral-plane emoji codepoints almost certainly absent from it, and would render as an empty box instead of the intended icon (very likely what the "□" squares in the reported screenshot actually are). Replaced all five with plain ASCII (`X`, `!`, `>`, `<`, `>`) which are guaranteed to render regardless of font glyph coverage.
+
+## [2026-10-03] Fix — UI Scaling, Bubble/HUD Overlap on Scene Return, Face PiP Invisible
+
+### Added
+
+- **`UIScaling.cs`** (`Assets/Scripts/UI/`): shared `CanvasScaler` configuration (`ScaleWithScreenSize`, 1080×1920 reference, `matchWidthOrHeight = 0.5`) for the code-built runtime UI, so panels authored in fixed pixel dimensions stay proportionally consistent instead of literally that many pixels regardless of actual screen resolution.
+- **`ARDialogueMode.FadeOutThen(Action)`**: a plain fade-to-black that doesn't fade back in (the incoming scene renders fresh) — independent of dialogue-mode state, safe to call whether or not `EnterDialogueMode` was ever used.
+
+### Fixed
+
+- **`SpeechBubbleUI` had no `CanvasScaler` at all** — every panel (700×220px main bubble, helper panel, etc.) rendered at literal fixed pixel size regardless of screen resolution, so on a low-resolution screen it dominated far more of the screen than intended. This was very likely the actual cause of "everything looks big." Now uses `UIScaling.ConfigureScaler()`, same as `DialogueNavigationUI`, `FindObjectPoolIndicatorUI`, and the new face PiP canvas (all now aligned to the same reference resolution for consistency).
+- **Bubble/HUD overlap when returning from the Focus Scene to the Main Scene**: `FinishSession()`'s teardown (hiding/destroying the bubble, resuming the NPC, etc.) ran **synchronously with no fade at all** in the now-common case where "Look Around" already exited dialogue mode before guessing started — `ExitDialogueMode()` no-ops when not currently in dialogue mode, so that branch used to cut straight to teardown + scene load with zero masking, risking a one-frame overlap between the dying bubble and the incoming scene's HUD. Restructured so the whole teardown (bubble hide/destroy, nav hide, NPC resume, `ReturnHome()`) happens inside a callback — routed through `ExitDialogueMode()` when still actually in dialogue mode, or the new `FadeOutThen()` otherwise — so it's always masked by a fade instead of popping instantly.
+- **Face PiP camera likely rendering nothing**: it copied `clearFlags`/`cullingMask` from `Camera.main`, which in an AR setup commonly uses `CameraClearFlags.Depth` (skips clearing color, relying on the AR background compositor to do it) — with no other camera ever writing into the PiP's private `RenderTexture`, that left its color buffer uncleared/undefined. Now always uses `CameraClearFlags.SolidColor` with an explicit background color and a full `~0` culling mask, independent of whatever state `Camera.main` happens to be in.
+
+### Notes
+
+- Adopted **"Main Scene"** (`XR_Home`) / **"Focus Scene"** (whichever 3D scene a task runs in, e.g. `Farm`) as the conversational/doc terminology for these two roles going forward — see `LUMIERE_PROJECT_DOCS.md` §2. Several similarly-named scenes exist in `Assets/Scenes/` (`Farm`, `Farm 1`, `House`, `House 2`); confirm the exact one in use before wiring scene-specific references.
+
+## [2026-10-02] Fix — NPCWander Spams "can only be called on an active agent..." When Detached From NavMesh
+
+### Fixed
+
+- **`NPCWander.Update()`**: unrelated to the Find Object work — pre-existing issue in the general NPC wander system. The script manually syncs `_agent.nextPosition = transform.position` every frame (since `updatePosition = false`, the agent is used purely as a path planner, with `CharacterMover` driving the actual transform). If that synced position ever lands off the baked NavMesh (e.g. `CharacterMover` pushes the NPC slightly past its edge), the `NavMeshAgent` detaches (`isOnNavMesh == false`), and every property access after that — `remainingDistance` (line 120), `pathPending`, `steeringTarget` — throws `"... can only be called on an active agent that has been placed on a NavMesh"`, every single frame from then on with no recovery. Fixed by checking `_agent.isOnNavMesh` right after the sync and, if detached, re-warping onto the nearest valid NavMesh point via `NavMesh.SamplePosition` (falling back to idling that frame if none is found within 5m) instead of proceeding into the throwing code path.
+
+## [2026-10-02] Find Object — Story Nav Stays Live During Guessing + Character Face PiP
+
+### Added
+
+- **Character face picture-in-picture** (`FindObjectTask.SetupFacePiP`/`TeardownFacePiP`/`PositionFacePiPCamera`): a small top-left inset (`FacePiPCamera` → `RenderTexture` → `RawImage` on a dedicated Screen Space Overlay canvas), live for the whole guessing phase. Frames tightly on the NPC's head (via `Animator.GetBoneTransform(HumanBodyBones.Head)`, falling back to NPC bounds center), positioned in front of the same direction the dialogue camera framed the NPC from. Renders the same live `CharacterAgent` GameObject the bubble is speaking for — not a clone — so animator-driven reactions (e.g. the existing `SetTalking()` toggle during wrong-guess follow-ups) show up here automatically in real time, no extra wiring needed. Implements the plan recorded in `LUMIERE_PROJECT_DOCS.md` §17.2.
+
+### Changed
+
+- **`FindObjectTask`/`DialogueNavigationUI`**: the ◀ ▶ story-paging arrows are no longer hidden once guessing starts — `EnterGuessingPhase()` now calls `_navUI.Show()` again (swapping the "Look Around" button back for the arrows) so the player can keep re-reading the original story at any point while searching for the item, not just before tapping "Look Around". `OnNext()` no-ops at the last line once `_guessingActive` is true (previously re-triggering the "show Look Around" prompt would have been wrong at that point, since it's already been consumed).
+
+## [2026-10-01] Fix — Live TTS Follow-ups Skipped Their Own Wait (Instant Jump-Out, No Audio)
+
+### Fixed
+
+- **`OpenAITTSManager.IsPlaying`**: used to read only `audioSource.isPlaying`, which stays `false` for the entire network round-trip inside `SpeakAsync()` (often 1-3+ seconds) before `audioSource.Play()` is ever reached. `FindObjectTask.SequentialLinesRoutine()`'s `WaitUntil(() => ... || !IsPlaying)` — used to pace wrong-guess/hint/success follow-ups (none of which have pre-baked audio, unlike the pooled story lines) — read `IsPlaying` as already false on the very first check and fell through almost immediately, before speech had even started fetching. This is why a correct tap could "instantly jump out" to `FinishSession()` without the celebration line ever finishing (or even starting) its audio, and likely why wrong-guess text in the new helper panel looked like it wasn't updating — the routine was racing past its own wait on every follow-up.
+  - Fixed by adding `OpenAITTSManager._isFetching`, set `true` synchronously before the network call and `false` in a `finally` once `Play()` has been reached (or on failure), and changing `IsPlaying` to `_isFetching || audioSource.isPlaying`. This closes the gap between "Speak() was called" and "audio is actually flowing" so `SequentialLinesRoutine` now genuinely waits through the fetch, not just the playback.
+
+## [2026-10-01] Fix — Look Around Button Unreachable + UI Clicks Falling Through to World Objects
+
+### Fixed
+
+- **`DialogueNavigationUI.RefreshButtons()`**: the ▶ button was set `interactable = false` exactly when the player landed on the last story line — but reaching the last line and pressing ▶ once more is what was supposed to reveal the "Look Around" button (`OnNext()` checks that same boundary). A disabled `Button` never fires `onClick`, so that final press was dead on arrival and the Look Around button could never appear. ▶ now stays enabled on the last line (it always has an action — advance, or reveal Look Around); only ◀ still disables at line 0.
+- **`CursorHandler`**: clicking any UI element (buttons, the bubble, nav arrows, etc.) also fired `CursorHandler`'s own `Physics.Raycast` against the 3D scene underneath it, activating whatever world object happened to be behind the UI on the same click. `CursorHandler` never checked whether the pointer was over UI before raycasting. Fixed by checking `EventSystem.current.IsPointerOverGameObject()` (with the touch-`fingerId` overload on touch devices) at the top of `Update()` and skipping both hover and click handling entirely when true.
+
+## [2026-09-30] Find Object — Guessing Phase: Look Around Button, Ubiquitous Click Dispatch, Helper Panel
+
+### Added
+
+- **Ubiquitous click dispatch** (`Interactive.OnAnyInteractiveClicked`, `Assets/Scripts/Interaction/Interactive.cs`): static event firing for every click on any `Interactive` object, in every scene, regardless of whether any task is active. Replaces the old behavior where `Interactive.OnClick()` unconditionally routed every click into the legacy 3-slot card system. `Interactive.OnClick()` now just raises this event and runs the object's own `Action()` — any future per-item behavior (glow, vibration, ad hoc interactions — discussed, not yet designed) can subscribe here without touching this class again.
+- **"Look Around" button** (`DialogueNavigationUI.ShowLookAround()` / `OnLookAround`): on the last story line, ▶ is replaced by this button instead of silently starting the guessing phase. Tapping it calls `ARDialogueMode.ExitDialogueMode()` to reverse the NPC close-up camera framing back to a normal room view (bubble stays up, NPC stays frozen, no scene change), then enters guessing. Distinct from the existing ✕ exit button, which still ends the whole session.
+- **`SpeechBubbleUI` helper panel**: a second text panel anchored directly below the main bubble (`ShowHelper()`, `ShowHelperFiller()`, `HideHelper()`), auto-built the same way as the rest of the bubble. Wrong-guess/hint AI text now renders here instead of overwriting the main bubble, which keeps showing the story. Correct-guess celebration still plays in the main bubble ("go back to the character").
+- **Single-slot HUD display for Find Object**: guessing-phase taps now call `CommandsCenter.Manager.put_single_object_in_card(key, 1)` directly, showing only the currently-tapped item in the middle card slot (Object_2) — reusing `CardHandler`'s existing dedicated-camera clone-render mechanism, not the old "fill next of 3 empty slots" auto-behavior.
+
+### Changed
+
+- **`FindObjectTask`**: guessing now triggers off `Interactive.OnAnyInteractiveClicked` (gated by `_guessingActive`, only set once "Look Around" is tapped) instead of a dedicated raycaster. `FinishSession()` only calls `ARDialogueMode.ExitDialogueMode()` when still actually in dialogue mode (it usually isn't anymore, since "Look Around" already exited it) — calling it again on an already-exited state used to silently no-op and skip the bubble-cleanup/`ReturnHome()` callback entirely, so that path is now handled directly.
+- **`CursorHandler`**: removed its hardcoded dependency on the legacy `Lumiere_Find`/`Finding_Items` GameObject (`GameObject.Find("Lumiere_Find")` + `Finding_Items.OnObjectClick()`). This was also a latent crash: if that GameObject didn't exist in a scene, every click threw a `NullReferenceException` since `Update()` called into it unconditionally with no null check. `CursorHandler` now just raycasts and calls `IClickable.OnClick()`.
+
+### Removed
+
+- **`FindObjectTapDetector.cs`** — superseded by the ubiquitous `Interactive.OnAnyInteractiveClicked` event; no longer has any consumer.
+
+### Notes
+
+- **Legacy `Finding_Items`/`CommandsCenter.AddObjectToCard`/`CardHandler`'s 3-slot auto-fill** (`single_object_card_mode`, `is_allowed_to_card`, `CardHandler.CardIsOpen`) is no longer invoked automatically from `Interactive.OnClick()`. `CommandsCenter`/`CardHandler` themselves are untouched and still used directly (single-slot display above); `Finding_Items.cs` itself (the old 6-method Q&A find-game) is left in place but appears to have no remaining caller from the active task-menu flow — likely dead code, not removed this pass since that wasn't confirmed.
+- **Planned, not implemented this pass** (per discussion, to revisit later):
+  - **Ad hoc per-item interactions** (vibration, glow, etc.) triggered ubiquitously on any tap, even with no task active — the new `Interactive.OnAnyInteractiveClicked` event is specifically designed to support this without further plumbing changes.
+  - **Character face picture-in-picture**: a small top-left inset showing the storyteller NPC's face live during guessing (ideally reacting to wrong guesses in real time), reusing/duplicating the dialogue-framing camera setup into a second camera rendering to a `RenderTexture` shown in a `RawImage`.
+  - **HUD card redesign for >3 objects / carousel**: replace the current N-cameras/N-Unity-layers-per-slot design (hard-capped by Unity's 32-layer limit) with **one shared preview camera + one shared layer + a small pool of per-slot `RenderTexture`s**, displayed through a normal Unity UI `ScrollRect`/paged list for real swipe/snap carousel behavior — instead of hand-animating a 3D world-space shelf. Object count becomes decoupled from camera/layer count entirely.
+- `CommandsCenter.put_single_object_in_card()` indexes `_interactivesDic` by the tapped GameObject's name; if a scene object isn't registered there (e.g. inactive at `Start()`, or a name mismatch), this throws `KeyNotFoundException` — pre-existing risk in that dictionary access pattern, not newly introduced, but worth knowing if a wrong-tap ever hard-crashes instead of producing a wrong-guess reaction.
+
+## [2026-09-29] Fix — OpenAI SDK's Obsolete CreateSpeechAsync() Throws NullReferenceException
+
+### Fixed
+
+- **`OpenAITTSManager.SpeakAsync()` / `SynthesizeAsync()`**: both called the OpenAI Unity SDK's obsolete `AudioEndpoint.CreateSpeechAsync(request, token)`, which internally forwards to `CreateSpeechStreamAsync(request, null, token)` — an SDK bug where a null `partialClipCallback` gets unconditionally `.Invoke()`d, throwing an unhandled `NullReferenceException` deep in an unawaited continuation (visible in the Console as a raw stack trace bypassing our `try/catch`, tagged `UnitySynchronizationContext.WorkRequest.Invoke`). Under the new `FindObjectSessionPool`'s much higher call volume (every line of both parallel pooled sessions, vs. one-at-a-time live `Speak()` calls before), this fired constantly and appears to also leak the `SpeechClip`'s native buffers (disposal never runs on that failure path), which is the most likely source of the persistent "TLS Allocator ... unfreed allocations" Play-mode console spam reported alongside it.
+- Fixed by calling the SDK's non-obsolete `AudioEndpoint.GetSpeechAsync(request)` directly instead (with no streaming callback, which skips the buggy branch entirely), wrapped in `using var speechClip = ...` so its native buffers are disposed correctly after extracting `.AudioClip`/`.CachePath` (disposal only frees the internal `NativeArray` backing data, not the returned `AudioClip` itself).
+- Cleared the (potentially poisoned, since generated under the buggy code path) `FindObjectSessionPool` disk cache at `%userprofile%\AppData\LocalLow\DefaultCompany\Interaction\FindObjectSessionPool\` so the pool regenerates clean under the fix.
+
+### Notes
+
+- Separately investigated a **second, unrelated** "TLS Allocator ALLOC_TEMP_TLS... unfreed allocations" report that reproduced even with the scene never played — confirmed (by ruling out any of this project's scripts running outside Play mode) to be a known Unity 2022.3.x Editor engine bug (reported on Unity's own forums/issue tracker across many versions), triggered by things like selecting certain GameObjects in the Hierarchy/Inspector. Cosmetic Editor-only console noise, unrelated to project code — no action taken.
+
+## [2026-09-29] Diagnosis — Env Rotation Skips Static-Batched Floor/Walls
+
+### Notes
+
+- **Room-rotation buttons ("Next/Previous Rotation Button" → `UIManager.RotateEnv()`) visually skip `floorFull` and the `wall (N)` pieces** under `Env > Visuals` while every other child rotates correctly. Root cause: those objects are marked **Static** in the Inspector (unlike the furniture/props around them), so Unity's static batching bakes their render geometry into a combined mesh in world space at scene load — the GameObjects' `Transform.rotation` still updates correctly when `Env` rotates, but the renderer keeps drawing the old baked-in orientation, since static-batched geometry doesn't follow runtime transform changes.
+- Diagnosed via Inspector (Static checkbox differs between `floorFull`/`wall (N)` and working objects like `pizza`/`trophy`) after scene-file analysis ruled out parenting/prefab-override issues (confirmed `floorFull`/walls are correctly parented under `Env`, with identity/valid local transforms, in every scene checked).
+- **Not yet fixed in code/scene** — likely fix is unchecking Static on any geometry meant to rotate at runtime (accepting the batching/performance cost for those pieces), or building a separate "rotatable static" batch group if the performance win still matters. Revisit when doing the actual fix.
+
+## [2026-09-29] Fix — gpt-5-mini Rejects Non-Default Temperature
+
+### Fixed
+
+- **`OpenAIBasics.llm_do_task()` / `OpenAIBasics.ContinueChatAsync()`**: both built `ChatRequest`s with an explicit `temperature` (0.5 / 0.7) against `GPT_5_MINI`, which only supports the default value (1) — every call 400'd with `"Unsupported value: 'temperature' does not support 0.7 with this model."`. This blocked all Find-Object story/follow-up generation, including `FindObjectSessionPool`'s background prep. Removed the explicit `temperature` argument from both call sites so the request uses the model's default.
+
+## [2026-09-28] Find Object — Background Session Pool (Instant Playback, No Wait)
+
+### Added
+
+- **`FindObjectSessionPool`** (`Assets/Scripts/Tasks/FindObjectSessionPool.cs`): replaces `FindObjectPrewarm` with a real background pipeline. Maintains a pool of **2** fully-prepared sessions at all times — item, character, AI story split into lines, and a **pre-synthesized TTS `AudioClip` per line**. `Initialize(registry)` (called from `Lumier_MainController.Start()`) tops the pool up to 2 via **parallel** `GenerateAsync()` calls; consuming a session immediately triggers a top-up so a replacement starts generating right away — there are always up to 2 sessions in the pipe.
+  - `TryConsume()` — instant if a session is ready. `ConsumeWhenReadyAsync(timeoutSeconds)` — polls as a fallback for the rare case nothing is ready yet (e.g. seconds after a cold app start), used concurrently with the camera tween the same way the old story API call used to be.
+  - **Disk persistence**: every completed session is written to `Application.persistentDataPath/FindObjectSessionPool/<guid>/` — `session.json` (item key, character id, full running conversation for later wrong-guess/hint follow-ups, per-line text) plus `line_N.mp3` per line (copied from the OpenAI TTS response). `Initialize()` loads valid saved sessions from disk first (near-instant, no network) before generating any shortfall. A session's folder is deleted the moment it's consumed; corrupt/incomplete folders are cleaned up on load.
+  - **Why**: repeated Play-mode test runs / app relaunches now normally start with a full pool already on disk — no OpenAI/TTS wait during day-to-day testing, only when the pool is genuinely empty.
+- **`KitchenFindGame.GetItemByKey(string)`**: reconstructs a `KitchenGameItem` from a persisted item key (used when loading a saved session back from disk).
+- **`OpenAITTSManager.SynthesizeAsync(text)`** / **`PlayClip(clip)`**: synthesize speech audio without playing it (returns the clip + the SDK's on-disk cache path), and play a previously synthesized clip. `TTSManager.PreSynthesizeAsync` / `PlayClip` expose the same through the singleton.
+- **`DialogueLine.clip`**: optional pre-generated `AudioClip`. `SpeechBubbleUI.SpeakCurrentLine()` plays it directly when present, skipping the live TTS call entirely.
+- **`FindObjectPoolIndicatorUI`** (`Assets/Scripts/UI/`): small corner label, code-built, subscribed to `FindObjectSessionPool.OnPoolChanged` — shows "Preparing stories… X/2 ready" while the pool is short, hides once fully stocked. Auto-added by `Lumier_MainController.Awake()`.
+
+### Changed
+
+- **`FindObjectTask.Begin()`**: no longer picks an item/builds the story conversation itself on the golden path — consumes a ready `FindObjectSessionPool` session (item, character, conversation, and lines-with-audio) via the new `ApplyPreparedSession()` helper. NPC selection still happens synchronously (prefers the session's character, falls back to any eligible NPC) so it's never blocked on the pool.
+- **`Lumier_MainController.Start()`**: calls `FindObjectSessionPool.Initialize(findGameRegistry)` instead of the old `FindObjectPrewarm.Execute(...)`.
+
+### Removed
+
+- **`FindObjectPrewarm.cs`** — superseded by `FindObjectSessionPool`, which pools 2 complete sessions (including the story + audio) instead of just pre-picking a single item/character pair.
+
+### Notes
+
+- The story prompt no longer waits on `Interactive.Meta["description"]` from the live Farm scene — sessions are generated entirely from `XR_Home` before Farm ever loads, using only the item's static location/neighbor data (the prompt already degraded gracefully without a scene description).
+- Real-time AI-generated explanations during a session (an "explain more" style live follow-up) are still **not implemented** — wrong-guess/hint/success follow-ups remain live API calls exactly as before, masked by the existing pre-recorded `FillerLineBankSO` fillers. Explicitly out of scope for this pass, along with server-side pre-generation while the app is closed.
+- Multiple parallel stories (pool size > 2) and per-line clip resynthesis on speed-slider change are not implemented — out of scope for this pass.
+
+## [2026-09-23] Find Object — Documentation & Setup Clarifications
+
+### Changed
+
+- Updated `LUMIERE_PROJECT_DOCS.md` with:
+  - New §15 "Find Object — Runtime Setup & Troubleshooting" covering required scene component setup, asset assignment checklist, and no-voice diagnosis steps.
+  - Clarified that `FindObjectTask` must be a component on an active Farm scene GameObject for its Inspector fields (`characterRegistry`, `fillerBank`, `tapDetectorLayer`, etc.) to be assignable.
+  - Added note about the planned "return to XR_Home with small persistent bubble" UX for a future iteration.
+
+### Added
+
+- Added no-voice troubleshooting checklist to project docs:
+  1. Confirm `FindObjectTask` component exists on a Farm scene object.
+  2. Confirm `CharacterRegistry.asset` and `FillerLineBank.asset` are created via `Tools > Lumiere`.
+  3. Confirm those assets are assigned to `Lumier_MainController.findGameRegistry`, `FindObjectTask.characterRegistry`, and `FindObjectTask.fillerBank`.
+  4. Check Console for `[FindObjectTask] Story received ...` — proves API response arrived.
+  5. Check that a `TTSManager` singleton is present in the Farm scene and `TTSManager.Manager` is not null.
+  6. Verify device volume and that `OpenAITTSManager`/`tts_pc` provider is active.
+
+### Notes
+
+- The return-to-XR_Home-with-small-bubble flow is **not yet implemented**; docs capture the intended design so it can be picked up next.
+
 ## [2026-08-04] Fix Build Errors + Filler Bank Content + Character Registry Asset Tooling
 
 ### Fixed

@@ -1,5 +1,6 @@
 // TTSManager.cs
 
+using System.Threading.Tasks;
 using UnityEngine;
 
 public class TTSManager : MonoBehaviour
@@ -90,6 +91,28 @@ public class TTSManager : MonoBehaviour
         }
 
         Debug.LogWarning("TTSManager: OpenAITTSManager not found. Add it to an active GameObject in scene.");
+    }
+
+    /// <summary>Synthesizes speech WITHOUT playing it — used by <see cref="FindObjectSessionPool"/> to pre-warm audio in the background.</summary>
+    public async Task<(AudioClip clip, string cachePath)> PreSynthesizeAsync(string text)
+    {
+        if (openAiTts == null) CacheProviders();
+        var openAi = GetComponent<OpenAITTSManager>() ?? openAiTts;
+        if (openAi == null)
+        {
+            Debug.LogWarning("TTSManager: OpenAITTSManager not found. Cannot pre-synthesize.");
+            return (null, null);
+        }
+        return await openAi.SynthesizeAsync(text);
+    }
+
+    /// <summary>Plays a previously synthesized clip (e.g. from <see cref="PreSynthesizeAsync"/>) instead of making a live TTS request.</summary>
+    public void PlayClip(AudioClip clip)
+    {
+        if (clip == null) return;
+        if (openAiTts == null) CacheProviders();
+        var openAi = GetComponent<OpenAITTSManager>() ?? openAiTts;
+        openAi?.PlayClip(clip);
     }
 
     private void CacheProviders()

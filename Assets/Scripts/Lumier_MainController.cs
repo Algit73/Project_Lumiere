@@ -20,8 +20,11 @@ public class Lumier_MainController : MonoBehaviour
     [SerializeField] private FindObjectTask findObjectTask;
 
     [Tooltip("Character registry asset (Assets › Create › Lumiere › Character Registry). "
-           + "Used to pre-warm the Find-Object session at startup.")]
+           + "Used to pre-warm the Find-Object session pool at startup.")]
     [SerializeField] private CharacterProfileSO findGameRegistry;
+
+    [Tooltip("Shows background Find-Object prep progress until the session pool is fully stocked. Auto-added if missing.")]
+    [SerializeField] private FindObjectPoolIndicatorUI poolIndicator;
 
     [Tooltip("3D scene to load when a task begins. Must be added to Build Settings.")]
     [SerializeField] private string dialogueSceneName = "Farm";
@@ -42,6 +45,9 @@ public class Lumier_MainController : MonoBehaviour
         // Auto-create FindObjectTask on this GameObject if not assigned
         if (findObjectTask == null)
             findObjectTask = GetComponent<FindObjectTask>() ?? gameObject.AddComponent<FindObjectTask>();
+
+        if (poolIndicator == null)
+            poolIndicator = GetComponent<FindObjectPoolIndicatorUI>() ?? gameObject.AddComponent<FindObjectPoolIndicatorUI>();
 
         if (hud_selected_objects == null)
         {
@@ -67,8 +73,9 @@ public class Lumier_MainController : MonoBehaviour
 
         hide_hud();
 
-        // Pre-warm the Find-Object session so item + API clue are ready before the user taps.
-        FindObjectPrewarm.Execute(findGameRegistry);
+        // Top up the Find-Object session pool (2 fully-prepared sessions: item, story, pre-baked
+        // TTS audio) so tapping "Find Object" plays back instantly instead of waiting.
+        FindObjectSessionPool.Initialize(findGameRegistry);
 
         // Glow effect on the main button
         lumiere_glow_effect_init(lumiere_button);

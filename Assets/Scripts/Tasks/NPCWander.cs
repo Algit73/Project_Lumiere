@@ -89,6 +89,18 @@ public class NPCWander : MonoBehaviour
         // Keep agent position synced to transform (agent doesn't auto-move)
         _agent.nextPosition = transform.position;
 
+        // If that sync landed off the baked NavMesh (e.g. CharacterMover pushed the NPC past its
+        // edge), the agent detaches (isOnNavMesh == false) and every property below — remainingDistance,
+        // pathPending, steeringTarget — throws. Recover by re-warping onto the nearest valid point
+        // instead of spamming that exception every frame from here on.
+        if (!_agent.isOnNavMesh)
+        {
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+                _agent.Warp(hit.position);
+            SendIdle();
+            return;
+        }
+
         // ── Pause during task ─────────────────────────────────────────────────
         if (pauseDuringTask && IsTaskActive())
         {

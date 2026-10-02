@@ -18,9 +18,16 @@ public struct DialogueLine
     [TextArea(2, 5)]
     public string text;
 
+    /// <summary>
+    /// Optional pre-synthesized audio for this line (produced by <see cref="FindObjectSessionPool"/>).
+    /// When set, the bubble plays this clip directly instead of making a live TTS request.
+    /// </summary>
+    public AudioClip clip;
+
     public DialogueLine(string speaker, string line)
     {
         speakerName = speaker;
         text        = line;
+        clip        = null;
     }
 }

@@ -127,7 +127,8 @@ public class OpenAIBasics //: MonoBehaviour
         var messages = new List<Message>
         {new Message(Role.System, system_prompt)};
 
-        var chatRequest = new ChatRequest(messages, GPT_5_MINI, temperature:0.5);
+        // gpt-5-mini only supports the default temperature (1) — passing any other value 400s.
+        var chatRequest = new ChatRequest(messages, GPT_5_MINI);
         // var chatRequest = new ChatRequest(messages, GPT4_TURBO_MODEL, temperature:1);
         var response = await api.ChatEndpoint.GetCompletionAsync(chatRequest);
         
@@ -155,7 +156,8 @@ public class OpenAIBasics //: MonoBehaviour
         Debug.Assert(api.ChatEndpoint != null);
         Debug.Assert(messages != null && messages.Count > 0);
 
-        var chatRequest = new ChatRequest(messages, GPT_5_MINI, temperature: 0.7);
+        // gpt-5-mini only supports the default temperature (1) — passing any other value 400s.
+        var chatRequest = new ChatRequest(messages, GPT_5_MINI);
         var response = await api.ChatEndpoint.GetCompletionAsync(chatRequest);
 
         Debug.Assert(response != null);

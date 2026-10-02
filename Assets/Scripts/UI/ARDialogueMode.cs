@@ -118,6 +118,32 @@ public class ARDialogueMode : MonoBehaviour
 
     public bool IsInDialogueMode => _inDialogueMode;
 
+    /// <summary>
+    /// Fades to black, invokes <paramref name="onFadedOut"/> while the screen is covered (e.g. to
+    /// destroy UI or trigger a scene load), then fades back in. Independent of dialogue-mode
+    /// state; safe to call whether or not <see cref="EnterDialogueMode"/> was ever used. Use this
+    /// instead of an abrupt instant cut wherever content disappears right before a scene switch,
+    /// to avoid a one-frame overlap between the old and new scene's UI.
+    ///
+    /// The fade-back-in always runs, even though a real scene load (if one happens inside
+    /// <paramref name="onFadedOut"/>) would destroy this object and make it moot anyway — that
+    /// guarantees the black cover can never get stuck when no scene load actually happens (e.g.
+    /// the return scene isn't wired up / isn't in Build Settings yet), rather than relying on an
+    /// assumption about what the callback does.
+    /// </summary>
+    public void FadeOutThen(Action onFadedOut)
+    {
+        if (_activeCoroutine != null) StopCoroutine(_activeCoroutine);
+        _activeCoroutine = StartCoroutine(FadeOutThenInRoutine(onFadedOut));
+    }
+
+    private IEnumerator FadeOutThenInRoutine(Action onFadedOut)
+    {
+        yield return StartCoroutine(Fade(0f, 1f, fadeDuration));
+        onFadedOut?.Invoke();
+        yield return StartCoroutine(Fade(1f, 0f, fadeDuration));
+    }
+
     // ── Coroutines ─────────────────────────────────────────────────────────────
 
     private IEnumerator EnterRoutine(Vector3 targetPos, Quaternion targetRot, Action onComplete)

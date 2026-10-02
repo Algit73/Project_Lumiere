@@ -19,7 +19,7 @@ using TMPro;
 ///   • 🔊 button replays TTS.  Speed slider (0.5–2.0) adjusts rate in real time.
 ///
 /// HIERARCHY (auto-created):
-///   SpeechBubble [this, Canvas — ScreenSpaceOverlay]
+///   SpeechBubble [this]
 ///     └── BubblePanel   [Image, anchored top-center]
 ///           ├── SpeakerLabel  [TMP]
 ///           ├── BodyText      [TMP]
@@ -27,22 +27,41 @@ using TMPro;
 ///                 ├── ReplayButton  [Button "🔊"]
 ///                 ├── SpeedSlider   [Slider 0.5–2.0]
 ///                 └── SpeedLabel    [TMP]
+///
+/// CANVAS OWNERSHIP: does NOT unconditionally own a Canvas. If spawned as a child inside an
+/// existing Canvas hierarchy (e.g. alongside HUD_Selected_Objects, so a shared VerticalLayoutGroup
+/// can stack them together — see FindObjectTask.EnsureDialogueStackParent()), it reuses that
+/// ancestor Canvas. Only when spawned standalone (no Canvas found up the hierarchy) does it create
+/// its own ScreenSpaceOverlay Canvas, as a fallback for scenes without that shared hierarchy.
+///
+/// NOTE: the hint/"reveal answer" button used to live here as a tiny 36x36 corner badge. It now
+/// lives in DialogueNavigationUI's bottom bar, centered between the ◀ ▶ story arrows, where it's
+/// large enough to actually tap — see DialogueNavigationUI.ShowHintButton()/HideHintButton().
 /// </summary>
-[RequireComponent(typeof(Canvas))]
 public class SpeechBubbleUI : MonoBehaviour
 {
     // ── Inspector ─────────────────────────────────────────────────────────────
-    [Header("Panel Size (screen pixels)")]
-    [Tooltip("Width of the bubble panel in screen pixels.")]
-    [SerializeField] private float panelWidth  = 700f;
-    [Tooltip("Height of the bubble panel in screen pixels.")]
-    [SerializeField] private float panelHeight = 220f;
-    [Tooltip("Gap from the top edge of the screen in pixels.")]
-    [SerializeField] private float topMargin   = 60f;
+    // Sized as PERCENTAGES of the actual current Screen.width/Screen.height, computed once in
+    // Awake() into the plain-pixel fields below (panelWidth etc.) that the rest of this file uses.
+    // This deliberately does NOT use CanvasScaler reference-resolution scaling — see UIScaling.cs
+    // for why that approach was reverted (it produced wildly different, both-directions-wrong
+    // results depending on how far the runtime aspect ratio was from the reference).
+    [Header("Panel Size (fraction of screen size, 0-1)")]
+    [Tooltip("Width of the bubble panel as a fraction of the current screen width.")]
+    [SerializeField, Range(0.1f, 1f)] private float panelWidthFrac  = 0.6f;
+    [Tooltip("Height of the bubble panel as a fraction of the current screen height.")]
+    [SerializeField, Range(0.05f, 0.6f)] private float panelHeightFrac = 0.22f;
+    [Tooltip("Gap from the top edge of the screen as a fraction of screen height.")]
+    [SerializeField, Range(0f, 0.2f)] private float topMarginFrac   = 0.035f;
+
+    // Computed from the *Frac fields above at the top of Awake(), in actual screen pixels —
+    // everything else in this file reads these, unchanged from before.
+    private float panelWidth;
+    private float panelHeight;
+    private float topMargin;
 
     [Header("Appearance")]
     [SerializeField] private Color panelColor   = new Color(0.08f, 0.08f, 0.14f, 0.93f);
-    [SerializeField] private float cornerRadius = 18f;
 
     // ── Wired references — auto-found from prefab or assigned in Inspector ────
     [Header("Wired References (auto-found; or assign manually for prefab use)")]
@@ -52,17 +71,31 @@ public class SpeechBubbleUI : MonoBehaviour
     [SerializeField] private Slider          _speedSlider;
     [SerializeField] private Button          _exitButton;
 
-    [Header("Hint Button")]
-    [Tooltip("Shown after enough wrong attempts. Uses SinusoidalGlowEffect to catch the player's eye.")]
-    [SerializeField] private Button          _hintButton;
-    private SinusoidalGlowEffect             _hintGlow;
+    [Header("Helper Panel (below the main bubble, fraction of screen size)")]
+    [Tooltip("Gap between the bottom of the main bubble panel and the top of the helper panel, as a fraction of screen height.")]
+    [SerializeField, Range(0f, 0.1f)] private float helperPanelGapFrac    = 0.015f;
+    [Tooltip("Height of the helper panel as a fraction of screen height.")]
+    [SerializeField, Range(0.05f, 0.4f)] private float helperPanelHeightFrac = 0.14f;
+    [SerializeField] private Color helperPanelColor  = new Color(0.10f, 0.14f, 0.10f, 0.93f);
+    [SerializeField] private GameObject             _helperPanel;
+    [SerializeField] private TextMeshProUGUI        _helperText;
+    private AudioSource                             _helperAudioSource;
+    private float helperPanelGap;
+    private float helperPanelHeight;
+
+    [Header("Character Face PiP (hosted here so it positions relative to the bubble, fraction of screen size)")]
+    [Tooltip("Gap between the bubble panel's left edge and the face PiP, as a fraction of screen width.")]
+    [SerializeField, Range(0f, 0.1f)] private float facePiPGapFrac = 0.012f;
+    [Tooltip("Size of the (square) face PiP as a fraction of the screen's shorter dimension.")]
+    [SerializeField, Range(0.05f, 0.4f)] private float facePiPSizeFrac = 0.17f;
+    private float facePiPGap;
+    private Vector2 facePiPSize;
+    private RawImage _facePiPImage;
+    private GameObject _facePiPGO;
 
     // ── Events ─────────────────────────────────────────────────────────
     /// <summary>Fired when the user taps the ✕ exit button. Wire this to cancel/end the task.</summary>
     public System.Action OnExitClicked;
-
-    /// <summary>Fired when the user taps the glowing hint button.</summary>
-    public System.Action OnHintClicked;
 
     // ── Internal ───────────────────────────────────────────────────
     private Canvas       _canvas;
@@ -74,12 +107,40 @@ public class SpeechBubbleUI : MonoBehaviour
 
     private void Awake()
     {
-        _canvas              = GetComponent<Canvas>();
-        _canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
-        _canvas.sortingOrder = 10;   // appear above other UI
+        // Reuse an ancestor Canvas when we've been parented inside one (e.g. alongside
+        // HUD_Selected_Objects so a shared VerticalLayoutGroup can stack them together — see
+        // FindObjectTask.EnsureDialogueStackParent()). Requires the caller to SetParent() us
+        // BEFORE adding this component, since Awake() fires immediately on AddComponent.
+        // A nested Canvas of our own would ignore that parent's layout and just re-cover the
+        // full screen, so only create one when spawned standalone (no ancestor Canvas found) —
+        // the fallback for scenes without that shared hierarchy.
+        Canvas existingCanvas = GetComponentInParent<Canvas>();
+        if (existingCanvas != null)
+        {
+            _canvas = existingCanvas;
+        }
+        else
+        {
+            _canvas              = gameObject.AddComponent<Canvas>();
+            _canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 10;   // appear above other UI
+            UIScaling.ConfigureScaler(gameObject);
 
-        if (GetComponent<GraphicRaycaster>() == null)
-            gameObject.AddComponent<GraphicRaycaster>();
+            if (GetComponent<GraphicRaycaster>() == null)
+                gameObject.AddComponent<GraphicRaycaster>();
+        }
+
+        panelWidth  = Screen.width  * panelWidthFrac;
+        panelHeight = Screen.height * panelHeightFrac;
+        // When hosted inside the shared stack, the stack container itself already provides the
+        // gap from the screen edge (it's anchored near the top) — applying topMargin again here
+        // on top of that would just add redundant extra space above the bubble.
+        topMargin         = existingCanvas != null ? 0f : Screen.height * topMarginFrac;
+        helperPanelGap    = Screen.height * helperPanelGapFrac;
+        helperPanelHeight = Screen.height * helperPanelHeightFrac;
+        facePiPGap        = Screen.width  * facePiPGapFrac;
+        float facePiPEdge = Mathf.Min(Screen.width, Screen.height) * facePiPSizeFrac;
+        facePiPSize       = new Vector2(facePiPEdge, facePiPEdge);
 
         // Try to find refs inside a prefab hierarchy before falling back to code-build
         AutoWireExistingHierarchy();
@@ -138,20 +199,66 @@ public class SpeechBubbleUI : MonoBehaviour
         }
     }
 
-    /// <summary>Shows/hides the glowing hint button. Call after enough wrong attempts.</summary>
-    public void ShowHintButton()
+    /// <summary>
+    /// Shows a line in the secondary helper panel below the main bubble — used for wrong-guess
+    /// nudges and hints, so they never overwrite the main story text still visible above.
+    /// Speaks via live TTS unless the line carries a pre-synthesized clip.
+    /// </summary>
+    public void ShowHelper(DialogueLine line)
     {
-        if (_hintButton == null) return;
-        _hintButton.gameObject.SetActive(true);
-        EnsureHintGlow();
-        _hintGlow?.StartGlow();
+        if (_helperPanel == null || _helperText == null) return;
+
+        _helperPanel.SetActive(true);
+        _helperText.text = line.text;
+
+        if (line.clip != null)
+            TTSManager.Manager.PlayClip(line.clip);
+        else if (!string.IsNullOrWhiteSpace(line.text))
+            TTSManager.Manager.Speak(line.text);
     }
 
-    public void HideHintButton()
+    /// <summary>Shows a hardcoded filler line instantly in the helper panel, playing its pre-recorded <see cref="AudioClip"/> (no live TTS wait).</summary>
+    public void ShowHelperFiller(FillerEntry filler)
     {
-        if (_hintButton == null) return;
-        _hintGlow?.StopGlow();
-        _hintButton.gameObject.SetActive(false);
+        if (filler == null || _helperPanel == null || _helperText == null) return;
+
+        _helperPanel.SetActive(true);
+        _helperText.text = filler.text;
+
+        if (filler.clip != null)
+        {
+            EnsureHelperAudioSource();
+            _helperAudioSource.Stop();
+            _helperAudioSource.clip = filler.clip;
+            _helperAudioSource.Play();
+        }
+    }
+
+    /// <summary>Hides the helper panel and clears its text.</summary>
+    public void HideHelper()
+    {
+        if (_helperText != null) _helperText.text = "";
+        if (_helperPanel != null) _helperPanel.SetActive(false);
+    }
+
+    /// <summary>
+    /// Shows the character face PiP immediately to the left of the main bubble panel, displaying
+    /// <paramref name="rt"/> (a live camera RenderTexture owned/updated by the caller — this only
+    /// hosts the display). Hosted here rather than in its own separate Canvas so it can be
+    /// positioned relative to the bubble using ordinary RectTransform anchoring, instead of trying
+    /// to coordinate two independent Screen Space Overlay canvases.
+    /// </summary>
+    public void ShowFacePiP(RenderTexture rt)
+    {
+        if (rt == null) return;
+        EnsureFacePiP();
+        _facePiPImage.texture = rt;
+        _facePiPGO.SetActive(true);
+    }
+
+    public void HideFacePiP()
+    {
+        if (_facePiPGO != null) _facePiPGO.SetActive(false);
     }
 
     public void Hide() => gameObject.SetActive(false);
@@ -161,6 +268,14 @@ public class SpeechBubbleUI : MonoBehaviour
     private void SpeakCurrentLine()
     {
         if (_skipTtsForCurrentLine) return;
+
+        if (_currentLine.clip != null)
+        {
+            // Pre-synthesized by FindObjectSessionPool — play instantly, no live TTS call.
+            TTSManager.Manager.PlayClip(_currentLine.clip);
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(_currentLine.text))
             TTSManager.Manager.Speak(_currentLine.text);
     }
@@ -173,12 +288,40 @@ public class SpeechBubbleUI : MonoBehaviour
         _fillerAudioSource.spatialBlend = 0f; // 2D — screen-space bubble, not positional
     }
 
-    private void EnsureHintGlow()
+    private void EnsureHelperAudioSource()
     {
-        if (_hintGlow != null || _hintButton == null) return;
-        _hintGlow = _hintButton.GetComponent<SinusoidalGlowEffect>()
-                 ?? _hintButton.gameObject.AddComponent<SinusoidalGlowEffect>();
-        _hintGlow.Initialize(_hintButton);
+        if (_helperAudioSource != null) return;
+        _helperAudioSource = _helperPanel.AddComponent<AudioSource>();
+        _helperAudioSource.playOnAwake = false;
+        _helperAudioSource.spatialBlend = 0f;
+    }
+
+    private void EnsureFacePiP()
+    {
+        if (_facePiPGO != null) return;
+
+        _facePiPGO = MakeChild("FacePiP", transform);
+        RectTransform rt = _facePiPGO.GetComponent<RectTransform>();
+        // Same top-center reference frame as BubblePanel, offset left by half the bubble's width
+        // plus a gap — stays correctly positioned beside the bubble at any CanvasScaler factor,
+        // since both live under the same Canvas/scale.
+        rt.anchorMin        = new Vector2(0.5f, 1f);
+        rt.anchorMax        = new Vector2(0.5f, 1f);
+        rt.pivot            = new Vector2(1f, 1f);
+        rt.anchoredPosition = new Vector2(-(panelWidth * 0.5f + facePiPGap), -topMargin);
+        rt.sizeDelta        = facePiPSize;
+
+        Image bg = _facePiPGO.AddComponent<Image>();
+        bg.color = new Color(0f, 0f, 0f, 0.4f); // faint backing so a transparent RT edge doesn't look like a UI glitch
+
+        GameObject imgGO = MakeChild("Texture", _facePiPGO.transform);
+        RectTransform imgRT = imgGO.GetComponent<RectTransform>();
+        imgRT.anchorMin = Vector2.zero;
+        imgRT.anchorMax = Vector2.one;
+        imgRT.offsetMin = imgRT.offsetMax = Vector2.zero;
+        _facePiPImage = imgGO.AddComponent<RawImage>();
+
+        _facePiPGO.SetActive(false);
     }
 
     private void OnReplayClicked() => SpeakCurrentLine();
@@ -201,11 +344,8 @@ public class SpeechBubbleUI : MonoBehaviour
         if (_exitButton != null)
             _exitButton.onClick.AddListener(() => OnExitClicked?.Invoke());
 
-        if (_hintButton != null)
-        {
-            _hintButton.onClick.AddListener(() => OnHintClicked?.Invoke());
-            _hintButton.gameObject.SetActive(false); // hidden until FindObjectTask.ShowHintButton()
-        }
+        if (_helperPanel != null)
+            _helperPanel.SetActive(false); // hidden until ShowHelper()/ShowHelperFiller()
     }
 
     private void AutoWireExistingHierarchy()
@@ -241,10 +381,16 @@ public class SpeechBubbleUI : MonoBehaviour
             var t = panel.Find("ExitButton");
             if (t != null) _exitButton = t.GetComponent<Button>();
         }
-        if (_hintButton == null)
+
+        if (_helperPanel == null)
         {
-            var t = panel.Find("HintButton");
-            if (t != null) _hintButton = t.GetComponent<Button>();
+            var t = transform.Find("HelperPanel");
+            if (t != null)
+            {
+                _helperPanel = t.gameObject;
+                var txt = t.Find("HelperText");
+                if (txt != null) _helperText = txt.GetComponent<TextMeshProUGUI>();
+            }
         }
     }
 
@@ -265,12 +411,10 @@ public class SpeechBubbleUI : MonoBehaviour
 
         Image panelImg = panelGO.AddComponent<Image>();
         panelImg.color = panelColor;
-
-        Material roundedMat = TryLoadRoundedMat();
-        if (roundedMat != null) panelImg.material = roundedMat;
-
-        RoundedCorners rc = panelGO.AddComponent<RoundedCorners>();
-        rc.cornerRadius = cornerRadius;
+        // Deliberately NOT using the Custom/RoundedUI shader/RoundedCorners here — it was producing
+        // a large white glow/halo extending well beyond the panel once this canvas started using a
+        // CanvasScaler. Root cause not yet confirmed; plain square corners render correctly, so
+        // that's the safe default for now. Revisit once the shader issue is isolated.
 
         // ── Speaker label ──────────────────────────────────────────────────────
         GameObject speakerGO = MakeChild("SpeakerLabel", panelGO.transform);
@@ -322,33 +466,18 @@ public class SpeechBubbleUI : MonoBehaviour
         exitLblRT.anchorMax = Vector2.one;
         exitLblRT.offsetMin = exitLblRT.offsetMax = Vector2.zero;
         TextMeshProUGUI exitTMP = exitLblGO.AddComponent<TextMeshProUGUI>();
-        exitTMP.text      = "\u2715";    // ✕
+        // Plain ASCII "X" — TMP's default font asset commonly lacks a glyph for U+2715 or the
+        // emoji below, which renders as an empty "tofu" box instead.
+        exitTMP.text      = "X";    // ✕
         exitTMP.fontSize  = 18f;
         exitTMP.fontStyle = FontStyles.Bold;
         exitTMP.color     = Color.white;
         exitTMP.alignment = TextAlignmentOptions.Center;
-        // ── Hint button (top-left corner, gold/eye-catching, hidden until unlocked) ───
-        GameObject hintGO = MakeChild("HintButton", panelGO.transform);
-        RectTransform hintRT = hintGO.GetComponent<RectTransform>();
-        hintRT.anchorMin        = new Vector2(0f, 1f);
-        hintRT.anchorMax        = new Vector2(0f, 1f);
-        hintRT.pivot            = new Vector2(0f, 1f);
-        hintRT.anchoredPosition = new Vector2(8f, -8f);
-        hintRT.sizeDelta        = new Vector2(36f, 36f);
 
-        Image hintImg = hintGO.AddComponent<Image>();
-        hintImg.color = new Color(0.95f, 0.75f, 0.15f, 0.95f);
-        _hintButton = hintGO.AddComponent<Button>();
+        // Hint/"reveal answer" button deliberately NOT built here anymore — it used to be a tiny
+        // 36x36 corner badge, easy to miss and hard to tap. It now lives as a full-size button in
+        // DialogueNavigationUI's bottom bar, centered between the ◀ ▶ story arrows.
 
-        GameObject hintLblGO = MakeChild("Label", hintGO.transform);
-        RectTransform hintLblRT = hintLblGO.GetComponent<RectTransform>();
-        hintLblRT.anchorMin = Vector2.zero;
-        hintLblRT.anchorMax = Vector2.one;
-        hintLblRT.offsetMin = hintLblRT.offsetMax = Vector2.zero;
-        TextMeshProUGUI hintTMP = hintLblGO.AddComponent<TextMeshProUGUI>();
-        hintTMP.text      = "\uD83D\uDCA1";  // 💡
-        hintTMP.fontSize  = 18f;
-        hintTMP.alignment = TextAlignmentOptions.Center;
         // ── Controls row ───────────────────────────────────────────────────────
         GameObject rowGO = MakeChild("ControlsRow", panelGO.transform);
         RectTransform rowRT = rowGO.GetComponent<RectTransform>();
@@ -379,7 +508,8 @@ public class SpeechBubbleUI : MonoBehaviour
         iconRT.anchorMax = Vector2.one;
         iconRT.offsetMin = iconRT.offsetMax = Vector2.zero;
         TextMeshProUGUI iconTMP = iconGO.AddComponent<TextMeshProUGUI>();
-        iconTMP.text      = "\uD83D\uDD0A";
+        // Plain ASCII ">" instead of the speaker emoji (U+1F50A), same tofu-glyph risk as above.
+        iconTMP.text      = ">";
         iconTMP.fontSize  = 20f;
         iconTMP.alignment = TextAlignmentOptions.Center;
 
@@ -396,6 +526,35 @@ public class SpeechBubbleUI : MonoBehaviour
         spdTMP.fontSize  = 13f;
         spdTMP.color     = new Color(0.7f, 0.7f, 0.7f);
         spdTMP.alignment = TextAlignmentOptions.MidlineLeft;
+
+        // ── Helper panel (sibling of BubblePanel, anchored directly below it) ───
+        // Used for wrong-guess/hint text so it never overwrites the story still shown above.
+        GameObject helperGO = MakeChild("HelperPanel", transform);
+        RectTransform helperRT = helperGO.GetComponent<RectTransform>();
+        helperRT.anchorMin        = new Vector2(0.5f, 1f);
+        helperRT.anchorMax        = new Vector2(0.5f, 1f);
+        helperRT.pivot            = new Vector2(0.5f, 1f);
+        helperRT.anchoredPosition = new Vector2(0f, -(topMargin + panelHeight + helperPanelGap));
+        helperRT.sizeDelta        = new Vector2(panelWidth, helperPanelHeight);
+
+        Image helperImg = helperGO.AddComponent<Image>();
+        helperImg.color = helperPanelColor;
+        // See BubblePanel above — RoundedCorners/Custom-RoundedUI deliberately not used here either.
+
+        GameObject helperTextGO = MakeChild("HelperText", helperGO.transform);
+        RectTransform helperTextRT = helperTextGO.GetComponent<RectTransform>();
+        helperTextRT.anchorMin = Vector2.zero;
+        helperTextRT.anchorMax = Vector2.one;
+        helperTextRT.offsetMin = new Vector2(14f, 10f);
+        helperTextRT.offsetMax = new Vector2(-14f, -10f);
+
+        _helperPanel                       = helperGO;
+        _helperText                        = helperTextGO.AddComponent<TextMeshProUGUI>();
+        _helperText.fontSize               = 15f;
+        _helperText.color                  = new Color(0.85f, 1f, 0.85f);
+        _helperText.alignment              = TextAlignmentOptions.TopLeft;
+        _helperText.enableWordWrapping     = true;
+        _helperText.text                   = "";
     }
 
     private static Slider BuildSlider(GameObject parent)
@@ -458,20 +617,4 @@ public class SpeechBubbleUI : MonoBehaviour
         return go;
     }
 
-    private static Material TryLoadRoundedMat()
-    {
-        // Try the RoundedButton.mat created by TaskMenuBuilder first;
-        // fall back to any material using Custom/RoundedUI
-        Material mat = null;
-#if UNITY_EDITOR
-        mat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
-                  "Assets/Materials/RoundedButton.mat");
-#endif
-        if (mat == null)
-        {
-            Shader sh = Shader.Find("Custom/RoundedUI");
-            if (sh != null) { mat = new Material(sh); mat.name = "RoundedUI (bubble)"; }
-        }
-        return mat;
-    }
 }

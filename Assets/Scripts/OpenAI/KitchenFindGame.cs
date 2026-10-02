@@ -233,6 +233,24 @@ public class KitchenFindGame
     }
 
     /// <summary>
+    /// Reconstructs a <see cref="KitchenGameItem"/> from a previously-picked map key
+    /// (e.g. when restoring a <see cref="FindObjectSessionPool"/> session persisted to disk).
+    /// Returns null if the key is no longer present in the map (stale save from an older build).
+    /// </summary>
+    public KitchenGameItem GetItemByKey(string key)
+    {
+        if (string.IsNullOrEmpty(key) || !_map.TryGetValue(key, out ItemLocation loc))
+            return null;
+
+        return new KitchenGameItem
+        {
+            Key         = key,
+            DisplayName = KeyToDisplayName(key),
+            Location    = loc
+        };
+    }
+
+    /// <summary>
     /// Looks up the description text an in-scene <c>Interactive</c> component exposes
     /// via <c>Meta["description"]</c> for the given KitchenItems key. Only works once the
     /// Farm scene (with the actual item GameObjects) is loaded — returns empty otherwise.
@@ -355,6 +373,42 @@ Respond ONLY with this JSON — no extra commentary, no markdown fences:
 $@"The player is stuck and asked for more help finding the item. {escalation}
 Remember: exact location is {DescribeLocation(targetItem.Location)}, nearby items: {DescribeNeighbors(targetItem)}.
 Stay in character, be warm and encouraging, still never say the item's name directly. Keep it to 1-2 short lines.
+
+Respond ONLY with this JSON — no extra commentary, no markdown fences:
+{{""lines"":[""<line 1>"",""...""]}}";
+
+        return new Message(Role.User, prompt);
+    }
+
+    /// <summary>
+    /// Builds a follow-up user turn for when the player has used up their hint attempts and the
+    /// target item now glows in the scene — the last nudge before it gets shown outright.
+    /// </summary>
+    public Message BuildGlowRevealMessage(KitchenGameItem targetItem)
+    {
+        string prompt =
+$@"The player has tried several times and is still stuck. You've just made {targetItem.DisplayName} glow/light up
+in the scene so it's visually easier to spot. Stay in character, warm and encouraging — tell the player it's
+now glowing and to look around for the glow and give it one more try. Still don't say the item's name. Keep it
+to 1-2 short lines.
+
+Respond ONLY with this JSON — no extra commentary, no markdown fences:
+{{""lines"":[""<line 1>"",""...""]}}";
+
+        return new Message(Role.User, prompt);
+    }
+
+    /// <summary>
+    /// Builds a follow-up user turn for when even the glow reveal wasn't enough — the item is now
+    /// shown directly (e.g. in the HUD) and the player just needs to tap it to finish.
+    /// </summary>
+    public Message BuildFullRevealMessage(KitchenGameItem targetItem)
+    {
+        string prompt =
+$@"The player still couldn't find {targetItem.DisplayName} even with the glow. You're now showing it to them
+directly. Stay in character, warm and reassuring (never make them feel bad about needing help) — let them know
+you've shown it to them and invite them to tap it to finish. You may say the item's name now. Keep it to 1-2
+short lines.
 
 Respond ONLY with this JSON — no extra commentary, no markdown fences:
 {{""lines"":[""<line 1>"",""...""]}}";

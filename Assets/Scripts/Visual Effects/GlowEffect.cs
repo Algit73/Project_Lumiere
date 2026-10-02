@@ -3,7 +3,7 @@ using System.Collections;
 
 public class GlowEffect : MonoBehaviour
 {
-    public Color emissionColor = Color.white; // Set your desired emission color
+    public Color emissionColor = new Color(0x23 / 255f, 0xFF / 255f, 0x82 / 255f); // #23FF82
     public float glowSpeed = 2f; // Speed of glowing
     public float minIntensity = 0f; // Minimum emission intensity
     public float maxIntensity = 1f; // Maximum emission intensity
@@ -18,23 +18,48 @@ public class GlowEffect : MonoBehaviour
 
     void Start()
     {
-        /// Get the material of the object
-        Renderer renderer = GetComponent<Renderer>();
+        EnsureMaterial();
+    }
 
-        if (renderer != null && renderer.materials.Length > glowMaterialIndex)
+    /// <summary>
+    /// Resolves <see cref="glowMaterial"/> and enables emission on it. Idempotent and safe to call
+    /// from <see cref="Activate"/> directly — a component added via AddComponent() at runtime
+    /// (e.g. FindObjectTask's reveal flow) can have Activate() called the same frame it's added,
+    /// before Unity has run its own Start(), so Activate() can't just assume Start() already did this.
+    /// </summary>
+    private void EnsureMaterial()
+    {
+        if (glowMaterial != null) return;
+
+        // GetComponentInChildren, not GetComponent: most item prefabs have the actual mesh (and
+        // its Renderer) on a CHILD GameObject under an empty root transform — the same transform
+        // Interactive/this component live on. GetComponent<Renderer>() alone would find nothing
+        // for any item shaped that way and silently never glow.
+        Renderer renderer = GetComponentInChildren<Renderer>();
+
+        if (renderer != null && renderer.materials.Length > 0)
         {
-            /// Access the material at the specified index
-            glowMaterial = renderer.materials[glowMaterialIndex];
+            // Most items only have a single material (index 0) — glowMaterialIndex (default 1)
+            // assumed a dedicated second "glow" material slot that most props don't actually have.
+            // Clamp into range instead of requiring one, so a single-material item still glows
+            // (on its only material) rather than silently failing with an out-of-bounds warning.
+            int index = Mathf.Clamp(glowMaterialIndex, 0, renderer.materials.Length - 1);
+            glowMaterial = renderer.materials[index];
 
-            /// Set initial emission color and intensity
+            // Setting _EmissionColor alone does nothing visually unless the shader's emission
+            // feature is actually enabled on the material (normally toggled via the "Emission"
+            // checkbox in the material Inspector) — enable it here so this works even on a
+            // material that's never had that touched.
+            glowMaterial.EnableKeyword("_EMISSION");
+            glowMaterial.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+
             glowMaterial.SetColor("_EmissionColor", emissionColor * minIntensity);
         }
         else
         {
-            Debug.LogWarning("GlowEffect: The specified glow material index is out of bounds or no renderer found.");
+            Debug.LogWarning($"GlowEffect ({name}): no Renderer with at least one material was " +
+                              "found on this GameObject or its children — glow will not be visible.");
         }
-
-        
     }
 
     void Update()
@@ -80,13 +105,19 @@ public class GlowEffect : MonoBehaviour
 
     private void set_material_transparent (bool set)
     {
+        if (glowMaterial == null) return;
         if (set) glowMaterial.renderQueue = 3000;
         else glowMaterial.renderQueue = 1;
-        
+
     }
 
     public void Activate()
     {
+        EnsureMaterial();
+        Debug.Log(glowMaterial != null
+            ? $"[GlowEffect] Activate() on '{name}' — glowing material '{glowMaterial.name}'."
+            : $"[GlowEffect] Activate() on '{name}' — no material resolved, nothing will be visible.");
+
         emissionIntensity = minIntensity; // Reset intensity when activated
 
         set_material_transparent(true);

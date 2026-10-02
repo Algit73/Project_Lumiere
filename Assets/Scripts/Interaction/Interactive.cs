@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using static TMPro.SpriteAssetUtilities.TexturePacker_JsonArray;
-using cmd = CommandsCenter;
 
 public abstract class Interactive : MonoBehaviour, IClickable
 {
@@ -10,7 +9,6 @@ public abstract class Interactive : MonoBehaviour, IClickable
     [SerializeField] private Vector3 iconPos;
     [SerializeField] private bool autoCameraOffset;
     [SerializeField] private Vector3 objectPosAgainstCamera;
-    [SerializeField] private bool masked = false;   /// Masking the object from being selected
 
     [Tooltip("Optional: assign a shared data profile. Identity fields (type/description/name/color) will come from here.")]
     [SerializeField] private InteractiveDataSO profile;
@@ -46,6 +44,15 @@ public abstract class Interactive : MonoBehaviour, IClickable
 
     public Dictionary<string, string> Meta { private set; get; }
     public Vector3 ObjectPosAgainstCamera => objectPosAgainstCamera;
+
+    /// <summary>
+    /// Fires for every click on any Interactive object, in every scene, regardless of which task
+    /// (if any) is active. Ubiquitous by design — this is the single entry point for reacting to
+    /// object taps; FindObjectTask subscribes while its guessing phase is active, and future
+    /// ad-hoc per-item behaviors (glow, vibration, etc.) can subscribe the same way without
+    /// touching this class.
+    /// </summary>
+    public static event System.Action<Interactive> OnAnyInteractiveClicked;
 
     [System.Serializable]
     public struct KeyAndValue 
@@ -197,24 +204,15 @@ public abstract class Interactive : MonoBehaviour, IClickable
     public virtual void Action() => IsWorking = false;
     public virtual void UseMeta() { }
 
-    // this method is for IClickable that will use to understand what should happen when we click on this object
+    // this method is for IClickable that will use to understand what should happen when we click on this object.
+    // Ubiquitous by design: always notifies OnAnyInteractiveClicked and runs this object's own
+    // Action(), regardless of scene or active task. Whoever cares about a given tap (FindObjectTask
+    // during guessing, a future ad-hoc interaction, etc.) decides what to do with it by subscribing
+    // to OnAnyInteractiveClicked — this method no longer hardcodes the legacy "always add to card" behavior.
     public void OnClick()
     {
-        // if (!CardHandler.CardIsOpen || Prohibited_Objects.names.Contains(name)) Action();
-        if (!CardHandler.CardIsOpen && !cmd.Manager.is_allowed_to_card) Action();
-        else
-        {
-            InteractionData data = new InteractionData();
-
-            // check if the name is not in the list named prohibited_objs and if it was, return nothing
-            // if (Prohibited_Objects.names.Contains(name)) return;
-            data.DataStringValue = name;
-            // write a code that if the name was in a list, the next line will be neglected
-                
-            if (!masked) CommandsCenter.Manager.AddObjectToCard(data);
-            else Action();
-        }
-         
+        OnAnyInteractiveClicked?.Invoke(this);
+        Action();
     }
     public string GetMeta(string key)
     {

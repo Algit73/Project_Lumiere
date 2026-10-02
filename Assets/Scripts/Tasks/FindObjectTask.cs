@@ -22,7 +22,13 @@ using UnityEngine;
 ///   5. Shows a world-space <see cref="SpeechBubbleUI"/> above the NPC.
 ///   6. Shows on-screen ◀ ▶ arrows via <see cref="DialogueNavigationUI"/>.
 ///   7. Pages through <see cref="FindObjectDialogueData"/> lines on arrow press.
-///   8. On last Next press: hides bubble + nav, resumes NPC, exits AR dialogue mode.
+///   8. On the last line, ▶ is replaced by a "Look Around" button. Tapping it reverses the NPC
+///      close-up camera framing back to a normal room view (bubble stays up, NPC stays frozen),
+///      then starts guessing: taps on any scene object route through the ubiquitous
+///      <see cref="Interactive.OnAnyInteractiveClicked"/> event while this task is listening.
+///   9. Wrong guesses get an AI nudge in the bubble's secondary helper panel (never overwriting
+///      the story text above); a correct guess gets a celebration in the main bubble, then ends
+///      the session (resumes NPC, exits dialogue mode if still active, returns to the AR/Home scene).
 ///
 /// SETUP:
 ///   • Add this component to the same GameObject as Lumier_MainController
@@ -91,6 +97,60 @@ public class FindObjectTask : MonoBehaviour
              "Leave null to use the default code-built bubble.")]
     [SerializeField] private GameObject speechBubblePrefab;
 
+    [Header("Shared Dialogue Stack (HUD_Selected_Objects + bubble)")]
+    [Tooltip("Drag the scene's \"HUD_Selected_Objects\" GameObject here directly. REQUIRED for it " +
+             "to start hidden with no visible flash: GameObject.Find() only searches ACTIVE objects " +
+             "and is a timing race against when that object is actually instantiated/active — a " +
+             "direct reference is resolved before any script's Awake() runs, so it's hidden from " +
+             "frame one with no race at all. If left empty, falls back to GameObject.Find() (a " +
+             "brief visible flash before it's found and hidden is then possible).")]
+    [SerializeField] private GameObject hudSelectedObjectsRef;
+
+    [Header("Character Face PiP (guessing phase) — live-tunable in Play mode, see LateUpdate()")]
+    [SerializeField] private float facePiPFieldOfView = 35f;
+    [Tooltip("Fraction of the NPC's total bounds height treated as the \"head\" — works for a " +
+             "human's head or a small animal's whole head alike, since it's relative to that " +
+             "specific NPC's own size rather than a fixed world-unit distance.")]
+    [SerializeField, Range(0.05f, 0.6f)] private float facePiPHeadHeightFraction = 0.2f;
+    [Tooltip("How much of the camera's vertical view that head-height slice should fill (like " +
+             "screenFillFraction for the main dialogue camera). Larger = tighter/closer crop.")]
+    [SerializeField, Range(0.3f, 0.95f)] private float facePiPScreenFillFraction = 0.75f;
+    [Tooltip("Shifts the aim point up (+) or down (-) from the head-slice centre (world units).")]
+    [SerializeField] private float facePiPVerticalOffset = 0f;
+    [SerializeField] private float facePiPMinDistance = 0.08f;
+    [SerializeField] private float facePiPMaxDistance = 3f;
+
+    [Header("NPC Staging Position")]
+    [Tooltip("Optional. Place an empty Transform somewhere in the scene that won't block the " +
+             "player's view, and assign it here. The chosen NPC is moved there for the duration " +
+             "of the session (and back to its original spot when it ends) instead of being framed " +
+             "wherever it happened to already be standing.")]
+    [SerializeField] private Transform npcStagingPoint;
+    private Vector3    _chosenAgentOriginalPosition;
+
+    [Header("Main Scene Button")]
+    [Tooltip("The floating \"Lumiere_Button\" that opens the task menu. Hidden for the duration of " +
+             "a Find Object session (it has no use while the player is mid-task) and restored when " +
+             "the session ends. Optional — leave unassigned if this scene doesn't have one.")]
+    [SerializeField] private GameObject lumiereButtonRef;
+    // Resolved once (preferring lumiereButtonRef, falling back to GameObject.Find) and cached —
+    // GameObject.Find only searches ACTIVE objects, so re-searching after Begin() hides it would
+    // fail to find it again for FinishSession() to restore it.
+    private GameObject _lumiereButton;
+
+    [Header("Reveal Answer (after enough wrong tries)")]
+    [Tooltip("Clicking the hint button makes the target item glow via its GlowEffect component and " +
+             "gives the player one more try. If that next tap is also wrong, the item is shown " +
+             "directly in the HUD slot instead.")]
+    private bool       _revealArmed;
+    private GlowEffect _targetGlow;
+    // True if _targetGlow was added at runtime (the item had no authored GlowEffect) — destroy it
+    // on cleanup rather than just deactivating, so items don't accumulate leftover components from
+    // whichever ones happened to get picked as a reveal target across sessions.
+    private bool       _targetGlowWasAdded;
+    private Quaternion _chosenAgentOriginalRotation;
+    private bool       _chosenAgentWasMoved;
+
     // ── Private state ──────────────────────────────────────────────────────────
     private CharacterAgent          _chosenAgent;
     private IReadOnlyList<DialogueLine> _lines;
@@ -118,12 +178,20 @@ public class FindObjectTask : MonoBehaviour
     private ARDialogueMode          _arMode;
     private bool                    _active;
 
+    // ── Character face PiP ─────────────────────────────────────────────────────
+    private Camera         _facePiPCamera;
+    private RenderTexture  _facePiPRT;
+
     // ── Conversation / guessing state ─────────────────────────────────
     private List<Message>           _conversation;
     private string                  _speakerName;
     private int                     _wrongAttempts;
     private int                     _hintLevel;
-    private FindObjectTapDetector   _tapDetector;
+    private bool                    _guessingActive;
+    // Separate from _guessingActive: a correct tap stops guessing (StopGuessing()) immediately,
+    // but the HUD must stay up until the bubble's success line finishes and FinishSession() tears
+    // everything down together — HUD and bubble disappear at the same moment, not HUD first.
+    private bool                    _hudShouldBeVisible;
     private Coroutine               _sequentialLinesRoutine;
 
     // ── Unity ───────────────────────────────────────────────────
@@ -135,11 +203,31 @@ public class FindObjectTask : MonoBehaviour
         _arMode      = GetComponent<ARDialogueMode>() ?? gameObject.AddComponent<ARDialogueMode>();
         _kitchenGame = new KitchenFindGame();
         EnsureNavUI();
-        EnsureTapDetector();
+
+        // Hide it here, in Awake() via a direct reference — not Start(), not GameObject.Find().
+        // A serialized reference is already resolved before ANY script's Awake() runs (Unity
+        // resolves object references during scene deserialization), so this is guaranteed to hide
+        // it before the first frame ever renders — no race, no visible flash, regardless of what
+        // order other scripts initialize in. GameObject.Find() can't offer that guarantee: it only
+        // searches active objects, and whether the target exists yet when Find() runs is a timing
+        // race against whatever else is instantiating it.
+        if (hudSelectedObjectsRef != null)
+        {
+            _hudSelectedObjects = hudSelectedObjectsRef;
+            _hudSelectedObjects.SetActive(false);
+        }
     }
 
     private void Start()
     {
+        // Builds the DialogueStack container and reparents HUD_Selected_Objects into it as early
+        // as possible, so that's already done before Begin()/SpawnBubble() needs it. The actual
+        // hide-with-no-visible-flash guarantee comes from Awake() (via the direct
+        // hudSelectedObjectsRef Inspector reference, not GameObject.Find()); this retry loop is the
+        // fallback path for when that reference isn't assigned (then GameObject.Find() is timing-
+        // dependent on when HUD_Selected_Objects actually becomes active, hence the retries).
+        StartCoroutine(EnsureDialogueStackParentRetrying());
+
         // If we arrived here via SceneTransitionManager carrying a Find task, begin immediately.
         if (SceneTransitionManager.Instance != null &&
             SceneTransitionManager.Instance.ConsumePendingTask(out TaskType task) &&
@@ -149,13 +237,24 @@ public class FindObjectTask : MonoBehaviour
         }
     }
 
+    private IEnumerator EnsureDialogueStackParentRetrying()
+    {
+        for (int attempt = 0; attempt < 60 && _dialogueStackParent == null; attempt++)
+        {
+            if (EnsureDialogueStackParent() != null) yield break;
+            yield return null;
+        }
+    }
+
     // ── Public API ─────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Starts the Find Object sequence. Call from Lumier_MainController.
     /// Does nothing if a session is already active.
-    /// Consumes the <see cref="FindObjectPrewarm"/> cache when available so the
-    /// item and character are already picked before the user reaches this point.
+    /// Consumes a ready <see cref="FindObjectSessionPool"/> session (item, character, story lines,
+    /// and pre-baked TTS audio already prepared in the background) so the sequence normally
+    /// plays back instantly. Falls back to waiting for / cold-generating one only if the pool
+    /// hasn't produced anything yet (e.g. right at a cold app start).
     /// </summary>
     public void Begin()
     {
@@ -165,73 +264,63 @@ public class FindObjectTask : MonoBehaviour
             return;
         }
 
-        // ── 1. Consume pre-warm cache (or fall back to a fresh pick) ──────────
-        if (FindObjectPrewarm.IsReady)
-        {
-            CurrentGameItem = FindObjectPrewarm.Item;
-            CurrentProfile  = FindObjectPrewarm.Profile;
-            FindObjectPrewarm.Clear();
+        // ── 1. Try to consume a ready pooled session right away ───────────────
+        FindObjectPreparedSession session = FindObjectSessionPool.TryConsume();
 
-            // Prefer the NPC whose characterID matches the pre-warmed profile;
-            // fall back to any random eligible NPC.
-            _chosenAgent = (CurrentProfile != null
-                    ? FindNPCByCharacterID(CurrentProfile.characterID)
-                    : null)
-                ?? PickRandomNPC();
-
-            Debug.Log($"[FindObjectTask] Using pre-warmed data — item: {CurrentGameItem.DisplayName}" +
-                      $" | character: {CurrentProfile?.displayName ?? "(no profile)"}");
-        }
-        else
-        {
-            _chosenAgent = PickRandomNPC();
-
-            if (_chosenAgent == null)
-            {
-                Debug.LogWarning("[FindObjectTask] No eligible CharacterAgent found in the scene.");
-                return;
-            }
-
-            CurrentGameItem = _kitchenGame.PickRandomItem();
-            CurrentProfile  = characterRegistry != null
-                ? characterRegistry.GetProfile(_chosenAgent.characterID)
-                : null;
-
-            Debug.Log($"[FindObjectTask] Cold pick — item: {CurrentGameItem.DisplayName} ({CurrentGameItem.Key})" +
-                      $" | character: {CurrentProfile?.displayName ?? "(no profile)"}");
-        }
+        // Prefer the NPC whose characterID matches the session's character (when already known);
+        // otherwise pick any eligible NPC now so we never block NPC selection on the pool.
+        _chosenAgent = (session?.Profile != null
+                ? FindNPCByCharacterID(session.Profile.characterID)
+                : null)
+            ?? PickRandomNPC();
 
         if (_chosenAgent == null)
         {
             Debug.LogWarning("[FindObjectTask] No eligible CharacterAgent found in the scene. " +
                              "Add CharacterAgent components to your NPC GameObjects.");
-            FindObjectPrewarm.Clear();
             return;
         }
 
-        TargetItemKey  = CurrentGameItem.Key;
         _active        = true;
         _wrongAttempts = 0;
         _hintLevel     = 0;
-        _speakerName   = !string.IsNullOrEmpty(CurrentProfile?.displayName) ? CurrentProfile.displayName : "Lumiere";
+        _revealArmed   = false;
+
+        if (_lumiereButton == null)
+            _lumiereButton = lumiereButtonRef != null ? lumiereButtonRef : GameObject.Find("Lumiere_Button");
+        if (_lumiereButton != null) _lumiereButton.SetActive(false);
+
+        // Hide the floating task-eligibility icon above the chosen NPC's head for the duration of
+        // the session — it otherwise renders through/behind the bubble since both occupy roughly
+        // the same screen region while the NPC stands under it.
+        _chosenAgent.HideIcon();
 
         // ── 2. Freeze & hide every other NPC ─────────────────────────────────
         FreezeOtherNPCs(_chosenAgent);
 
-        // ── Build the story conversation now — only possible in the Farm scene, since it
-        // reads the item's live Interactive.Meta["description"] from the actual GameObject.
-        // Fired concurrently with the camera tween below to hide the round-trip latency.
-        string itemDescription = _kitchenGame.GetItemDescriptionFromScene(CurrentGameItem.Key);
-        _conversation = _kitchenGame.BuildInitialMessages(CurrentGameItem, CurrentProfile, itemDescription);
-        Task<string> storyTask = _kitchenGame.SendAsync(_conversation);
+        // If the pool wasn't ready, wait for it (it's already generating) rather than
+        // starting a fully redundant cold request. Resolves instantly when `session` is non-null.
+        Task<FindObjectPreparedSession> sessionTask = session != null
+            ? Task.FromResult(session)
+            : FindObjectSessionPool.ConsumeWhenReadyAsync();
 
-        // Prepare fallback dialogue lines (replaced by the API response in the callback below)
-        _lines     = dialogueData != null ? dialogueData.GetLines()
-                                          : BuildLoadingLines();
+        // Prepare fallback dialogue lines, used only if the pool ultimately times out below.
+        _lines     = dialogueData != null ? dialogueData.GetLines() : BuildLoadingLines();
         _lineIndex = 0;
 
         // 3. Pause NPC movement
         PauseNPC(_chosenAgent);
+
+        // 3b. Move the chosen NPC to the designated staging spot, if one's assigned, BEFORE
+        // framing the camera around it — so it never stands wherever it happened to already be
+        // (potentially blocking the player's view) for the rest of the session.
+        _chosenAgentWasMoved = npcStagingPoint != null;
+        if (_chosenAgentWasMoved)
+        {
+            _chosenAgentOriginalPosition = _chosenAgent.transform.position;
+            _chosenAgentOriginalRotation = _chosenAgent.transform.rotation;
+            _chosenAgent.transform.SetPositionAndRotation(npcStagingPoint.position, npcStagingPoint.rotation);
+        }
 
         // 4. Compute camera pose from collider bounds
         ComputeCameraPose(_chosenAgent.gameObject,
@@ -244,57 +333,45 @@ public class FindObjectTask : MonoBehaviour
             _chosenAgent.transform.rotation = Quaternion.LookRotation(towardCam, Vector3.up);
 
         // 5. Enter AR dialogue mode (fade + snap + fade)
-        // The callback is async so we can await the story task before showing the bubble.
+        // The callback is async so we can await the (normally already-resolved) session.
         _arMode.EnterDialogueMode(camPos, camRot, async () =>
         {
-            // Await the in-flight API call (may already be done by now)
-            string json = null;
+            FindObjectPreparedSession ready = null;
             try
             {
-                json = await storyTask;
+                ready = await sessionTask;
             }
             catch (System.Exception e)
             {
-                Debug.LogError($"[FindObjectTask] OpenAI story request failed: {e.Message}");
+                Debug.LogError($"[FindObjectTask] Session pool wait failed: {e.Message}");
             }
 
-            if (!string.IsNullOrEmpty(json))
+            if (ready != null)
             {
-                _conversation.Add(new Message(Role.Assistant, json));
-                var story = KitchenFindGame.ParseLinesResponse(json);
-
-                // Store the AI-generated narrative update back to the registry
-                // so subsequent sessions in the same Play session build on it.
-                if (characterRegistry != null && CurrentProfile != null
-                    && !string.IsNullOrEmpty(story.CharacterLastUpdate))
-                {
-                    characterRegistry.SetLastUpdate(CurrentProfile.characterID, story.CharacterLastUpdate);
-                }
-
-                _lines = story.Lines
-                    .Select(l => new DialogueLine { speakerName = _speakerName, text = l })
-                    .ToList();
-                _lineIndex = 0;
-                Debug.Log($"[FindObjectTask] Story received ({story.Lines.Count} lines). Target key: {TargetItemKey}");
+                ApplyPreparedSession(ready);
+                Debug.Log($"[FindObjectTask] Story received ({_lines.Count} lines). Target key: {TargetItemKey}");
             }
-            // If API failed, _lines already holds the fallback set above.
+            // If the pool timed out entirely, _lines already holds the fallback set above and
+            // CurrentGameItem/TargetItemKey/CurrentProfile remain unset for this degraded session.
 
             // 6. Create/activate speech bubble
             SpawnBubble(_chosenAgent, bubbleAnchorPos);
 
             if (_bubble != null)
-            {
                 _bubble.OnExitClicked = FinishSession;
-                _bubble.OnHintClicked = OnHintRequested;
-            }
 
             // 6b. Start talking animation
             SetTalking(_chosenAgent, true);
 
             // 7. Show nav arrows (paging through the story)
             EnsureNavUI();
-            _navUI.OnPrevious = OnPrev;
-            _navUI.OnNext     = OnNext;
+            _navUI.OnPrevious   = OnPrev;
+            _navUI.OnNext       = OnNext;
+            _navUI.OnLookAround = OnLookAroundClicked;
+            _navUI.OnHint       = OnHintRequested;
+            // _navUI persists across sessions (unlike _bubble, destroyed/recreated each time) — a
+            // hint shown and never used in a previous session would otherwise still be showing now.
+            _navUI.HideHintButton();
             _navUI.Show(_lineIndex, _lines.Count);
 
             // 8. Display first line
@@ -304,6 +381,28 @@ public class FindObjectTask : MonoBehaviour
 
     /// <summary>Ends the session externally (e.g. if the user cancels).</summary>
     public void End() => FinishSession();
+
+    /// <summary>
+    /// Applies a consumed <see cref="FindObjectPreparedSession"/> to this task's session state:
+    /// item, character, running conversation (for wrong-guess/hint follow-ups), and the
+    /// pre-baked dialogue lines (each carrying its pre-synthesized audio clip).
+    /// </summary>
+    private void ApplyPreparedSession(FindObjectPreparedSession session)
+    {
+        CurrentGameItem = session.Item;
+        CurrentProfile  = session.Profile;
+        TargetItemKey   = session.Item.Key;
+        _conversation   = session.Conversation;
+        _speakerName    = session.SpeakerName;
+
+        if (characterRegistry != null && CurrentProfile != null && !string.IsNullOrEmpty(session.CharacterLastUpdate))
+            characterRegistry.SetLastUpdate(CurrentProfile.characterID, session.CharacterLastUpdate);
+
+        _lines = session.Lines
+            .Select(l => new DialogueLine { speakerName = _speakerName, text = l.Text, clip = l.Clip })
+            .ToList();
+        _lineIndex = 0;
+    }
 
     // ── Private — sequence steps ───────────────────────────────────────────────
 
@@ -319,8 +418,10 @@ public class FindObjectTask : MonoBehaviour
     {
         if (_lineIndex >= _lines.Count - 1)
         {
-            // Last story line — stop paging and let the player start tapping objects.
-            EnterGuessingPhase();
+            if (_guessingActive) return; // already past Look Around — ▶ simply has nowhere further to go
+            // Last story line — show the "Look Around" prompt instead of silently starting
+            // guessing. The player explicitly opts in to leaving the NPC close-up framing.
+            _navUI?.ShowLookAround();
             return;
         }
         _lineIndex++;
@@ -334,58 +435,174 @@ public class FindObjectTask : MonoBehaviour
         _bubble.Show(_lines[index]);
     }
 
-    /// <summary>Hides the paging arrows and starts listening for taps on scene objects.</summary>
+    /// <summary>
+    /// "Look Around" was tapped: reverses the NPC close-up camera framing back to a normal view
+    /// of the room (bubble stays up, NPC stays frozen, no scene change), then enters guessing.
+    /// </summary>
+    private void OnLookAroundClicked()
+    {
+        if (_arMode != null && _arMode.IsInDialogueMode)
+            _arMode.ExitDialogueMode(EnterGuessingPhase);
+        else
+            EnterGuessingPhase();
+    }
+
+    /// <summary>Starts listening for taps on scene objects via the ubiquitous Interactive click event.</summary>
     private void EnterGuessingPhase()
     {
-        _navUI?.Hide();
-        if (_tapDetector != null) _tapDetector.Listening = true;
+        _guessingActive = true;
+        Interactive.OnAnyInteractiveClicked += OnItemTapped;
+
+        // Clear any leftover state from a previous session.
+        _bubble?.HideHelper();
+        CommandsCenter.Manager?.Card?.ForceHideImmediate(CARD_SLOT_INDEX);
+
+        // Reveal HUD_Selected_Objects now, right when "Look Around" is tapped — not gated behind
+        // the player's first actual tap. It shows empty (no card content yet) until that first tap
+        // populates it; stays visible for the rest of guessing; FinishSession() hides it again.
+        if (_hudSelectedObjects != null) _hudSelectedObjects.SetActive(true);
+        _hudShouldBeVisible = true;
+        RepositionBubbleInStack();
+
+        // Swap the "Look Around" button back for the ◀ ▶ story arrows — the player can keep
+        // re-reading the story at any point while guessing, not just before it.
+        _navUI?.Show(_lineIndex, _lines.Count);
+
+        SetupFacePiP(_chosenAgent);
     }
 
     // ── Private — tap handling (correct / wrong / hint) ────────────────────────
 
+    /// <summary>Single HUD card slot (Object_2 / middle) used to show the currently-tapped item.</summary>
+    private const int CARD_SLOT_INDEX = 1;
+
     private void OnItemTapped(Interactive tapped)
     {
-        if (!_active || tapped == null) return;
+        if (!_active || !_guessingActive || tapped == null) return;
 
         string key = tapped.gameObject.name;
+
+        // Show the tapped object in the single HUD slot regardless of correct/wrong. HUD's active
+        // state may change as part of this (existing Card code manages that) — reposition the
+        // bubble relative to it afterward rather than guessing when exactly that toggle happens.
+        if (CommandsCenter.Manager != null && CommandsCenter.Manager.Card != null)
+            StartCoroutine(ShowTappedItemThenReposition(key));
+
         if (string.Equals(key, TargetItemKey, System.StringComparison.OrdinalIgnoreCase))
             HandleCorrectTap();
         else
             HandleWrongTap(key);
     }
 
+    private IEnumerator ShowTappedItemThenReposition(string key)
+    {
+        // HUD_Selected_Objects is already visible by this point — EnterGuessingPhase() reveals it
+        // as soon as "Look Around" is tapped, not gated behind the first actual tap.
+        yield return StartCoroutine(CommandsCenter.Manager.put_single_object_in_card(key, CARD_SLOT_INDEX));
+        RepositionBubbleInStack();
+    }
+
+    private void StopGuessing()
+    {
+        if (!_guessingActive) return;
+        _guessingActive = false;
+        Interactive.OnAnyInteractiveClicked -= OnItemTapped;
+    }
+
     private void HandleCorrectTap()
     {
-        if (_tapDetector != null) _tapDetector.Listening = false;
-        _bubble?.HideHintButton();
+        StopGuessing();
+        _navUI?.HideHintButton();
+        // Clear the picked item out of the HUD slot right away rather than waiting for
+        // FinishSession() — that only runs once the success line below finishes playing, which
+        // would leave the tapped item sitting in Object_2 for the whole congratulatory message.
+        CommandsCenter.Manager?.Card?.ForceHideImmediate(CARD_SLOT_INDEX);
+        // Correct guess: the character responds in the main bubble, not the helper panel.
         _ = RunFollowupAsync(_kitchenGame.BuildSuccessMessage(CurrentGameItem),
                               fallbackLines: new List<string> { "Great job — you found it!" },
-                              onComplete: FinishSession);
+                              onComplete: FinishSession,
+                              useHelper: false);
     }
 
     private void HandleWrongTap(string wrongKey)
     {
         _wrongAttempts++;
 
+        // The one try granted after the glow reveal (OnHintRequested()) was also wrong — stop
+        // nudging and show the item outright instead of giving more spatial hints.
+        if (_revealArmed)
+        {
+            RevealItemInHud();
+            return;
+        }
+
         FillerEntry filler = fillerBank != null ? fillerBank.GetRandomWrongGuessFiller() : null;
-        if (filler != null) _bubble?.ShowFiller(filler);
+        if (filler != null) _bubble?.ShowHelperFiller(filler);
 
         if (_wrongAttempts >= wrongAttemptsForHint)
-            _bubble?.ShowHintButton();
+            _navUI?.ShowHintButton();
 
+        // Wrong guess: the nudge goes in the helper panel, never overwriting the story above.
         _ = RunFollowupAsync(_kitchenGame.BuildWrongGuessMessage(CurrentGameItem, wrongKey),
-                              fallbackLines: new List<string> { "That's not quite it — want to try again?" });
+                              fallbackLines: new List<string> { "That's not quite it — want to try again?" },
+                              useHelper: true);
     }
 
+    /// <summary>
+    /// Fires once, when the glowing hint button (shown after <see cref="wrongAttemptsForHint"/>
+    /// wrong taps) is clicked: makes the target item glow in the scene via its own
+    /// <see cref="GlowEffect"/> component and gives the player one more try before
+    /// <see cref="RevealItemInHud"/> shows it outright.
+    /// </summary>
     private void OnHintRequested()
     {
         _hintLevel++;
+        _revealArmed = true;
+        // One-shot: this is a single escalation to "it's glowing, try again", not a repeatable
+        // button for ever-more-specific text hints.
+        _navUI?.HideHintButton();
+
+        // Attach GlowEffect to just this one item at runtime rather than requiring every
+        // find-able item in the scene to have it pre-authored — it's only ever needed on
+        // whichever single item happens to be the target for this session.
+        Interactive target = CommandsCenter.Manager?.GetInteractive(TargetItemKey);
+        if (target != null)
+        {
+            _targetGlow = target.GetComponent<GlowEffect>();
+            _targetGlowWasAdded = _targetGlow == null;
+            if (_targetGlowWasAdded) _targetGlow = target.gameObject.AddComponent<GlowEffect>();
+            _targetGlow.Activate();
+        }
+        else
+        {
+            Debug.LogWarning($"[FindObjectTask] Could not find target Interactive '{TargetItemKey}' — " +
+                              "reveal will skip the glow cue and go straight to the text prompt.");
+        }
 
         FillerEntry filler = fillerBank != null ? fillerBank.GetRandomHintFiller() : null;
-        if (filler != null) _bubble?.ShowFiller(filler);
+        if (filler != null) _bubble?.ShowHelperFiller(filler);
 
-        _ = RunFollowupAsync(_kitchenGame.BuildHintMessage(CurrentGameItem, _hintLevel),
-                              fallbackLines: new List<string> { "Look carefully near the other items close by." });
+        _ = RunFollowupAsync(_kitchenGame.BuildGlowRevealMessage(CurrentGameItem),
+                              fallbackLines: new List<string> { "Look closely — it's glowing now! Give it one more try." },
+                              useHelper: true);
+    }
+
+    /// <summary>
+    /// Last resort after the post-glow try is also wrong: shows the target directly in the HUD
+    /// slot (same slot a correct tap would have used) so the player can see and then tap it,
+    /// rather than ending the session for them. The glow stays on until the real correct tap.
+    /// </summary>
+    private void RevealItemInHud()
+    {
+        _revealArmed = false;
+
+        if (CommandsCenter.Manager != null && CommandsCenter.Manager.Card != null)
+            StartCoroutine(ShowTappedItemThenReposition(TargetItemKey));
+
+        // Important enough to say in the main bubble, not the helper panel.
+        _ = RunFollowupAsync(_kitchenGame.BuildFullRevealMessage(CurrentGameItem),
+                              fallbackLines: new List<string> { "Here it is — right there! Go ahead and tap it." },
+                              useHelper: false);
     }
 
     /// <summary>
@@ -393,7 +610,7 @@ public class FindObjectTask : MonoBehaviour
     /// resulting lines back sequentially (each shown + spoken, auto-advancing once TTS finishes).
     /// Falls back to <paramref name="fallbackLines"/> if the API call fails.
     /// </summary>
-    private async Task RunFollowupAsync(Message userTurn, List<string> fallbackLines, System.Action onComplete = null)
+    private async Task RunFollowupAsync(Message userTurn, List<string> fallbackLines, System.Action onComplete = null, bool useHelper = false)
     {
         _conversation.Add(userTurn);
 
@@ -418,22 +635,24 @@ public class FindObjectTask : MonoBehaviour
             lines = fallbackLines;
         }
 
-        PlaySequentialLines(lines, onComplete);
+        PlaySequentialLines(lines, onComplete, useHelper);
     }
 
-    /// <summary>Shows each line in the bubble one at a time, auto-advancing once TTS playback finishes.</summary>
-    private void PlaySequentialLines(List<string> lines, System.Action onComplete = null)
+    /// <summary>Shows each line one at a time (main bubble or helper panel), auto-advancing once TTS playback finishes.</summary>
+    private void PlaySequentialLines(List<string> lines, System.Action onComplete, bool useHelper)
     {
         if (_sequentialLinesRoutine != null) StopCoroutine(_sequentialLinesRoutine);
-        _sequentialLinesRoutine = StartCoroutine(SequentialLinesRoutine(lines, onComplete));
+        _sequentialLinesRoutine = StartCoroutine(SequentialLinesRoutine(lines, onComplete, useHelper));
     }
 
-    private IEnumerator SequentialLinesRoutine(List<string> lines, System.Action onComplete)
+    private IEnumerator SequentialLinesRoutine(List<string> lines, System.Action onComplete, bool useHelper)
     {
         foreach (string line in lines)
         {
             if (_bubble == null) break;
-            _bubble.Show(new DialogueLine { speakerName = _speakerName, text = line });
+            var dialogueLine = new DialogueLine { speakerName = _speakerName, text = line };
+            if (useHelper) _bubble.ShowHelper(dialogueLine);
+            else           _bubble.Show(dialogueLine);
 
             yield return null; // let TTS start
             yield return new WaitUntil(() => TTSManager.Manager == null || !TTSManager.Manager.IsPlaying);
@@ -454,41 +673,87 @@ public class FindObjectTask : MonoBehaviour
             StopCoroutine(_sequentialLinesRoutine);
             _sequentialLinesRoutine = null;
         }
-        if (_tapDetector != null) _tapDetector.Listening = false;
+        StopGuessing();
+        // Synchronous, not the ResetImage coroutine — its 1-second delay before disabling the
+        // camera can get cut off by the scene transition that follows shortly after this,
+        // leaving the camera active and rendering its empty clear color indefinitely.
+        CommandsCenter.Manager?.Card?.ForceHideImmediate(CARD_SLOT_INDEX);
+        _hudShouldBeVisible = false;
+        if (_hudSelectedObjects != null) _hudSelectedObjects.SetActive(false);
 
-        // Hide UI
-        _bubble?.Hide();
-        _navUI?.Hide();
+        if (_lumiereButton != null) _lumiereButton.SetActive(true);
 
-        // Stop talking animation
-        SetTalking(_chosenAgent, false);
-
-        // Resume NPC + restore all frozen NPCs
-        if (_chosenAgent != null) ResumeNPC(_chosenAgent);
-        RestoreOtherNPCs();
-
-        // Exit AR dialogue mode, then return to the AR/Home scene
-        _arMode?.ExitDialogueMode(() =>
+        // The reveal glow lives on the world item itself, outside anything else this method
+        // already tears down — clear it explicitly or it stays lit after the session ends.
+        if (_targetGlow != null)
         {
-            // Clean up bubble instance
+            _targetGlow.Deactivate();
+            // Only destroy it if we added it ourselves (the item had no authored GlowEffect) —
+            // an author-placed one should survive for next time, just switched off.
+            if (_targetGlowWasAdded) Destroy(_targetGlow);
+            _targetGlow = null;
+        }
+        _targetGlowWasAdded = false;
+        _revealArmed = false;
+
+        // Captured before _chosenAgent is cleared below: the async fade paths (ExitDialogueMode/
+        // FadeOutThen) don't invoke `teardown` until a later frame, by which point the field would
+        // already be null if referenced directly inside the closure.
+        CharacterAgent finishedAgent      = _chosenAgent;
+        bool           wasMoved           = _chosenAgentWasMoved;
+        Vector3        originalPosition   = _chosenAgentOriginalPosition;
+        Quaternion     originalRotation   = _chosenAgentOriginalRotation;
+
+        // Everything visible disappearing (bubble, nav, NPC reactions) plus the scene switch
+        // itself all happen inside this callback, so they're masked by a fade rather than popping
+        // instantly — avoids any one-frame overlap between the dying bubble and the incoming
+        // scene's HUD.
+        System.Action teardown = () =>
+        {
+            TeardownFacePiP();
+
+            _bubble?.Hide();
+            _navUI?.Hide();
+
+            SetTalking(finishedAgent, false);
+            finishedAgent?.ShowIcon(TaskType.Find); // restore the floating icon hidden at session start
+
+            // Move it back to where it actually belongs in the world, now that guessing is over.
+            if (wasMoved && finishedAgent != null)
+                finishedAgent.transform.SetPositionAndRotation(originalPosition, originalRotation);
+
+            if (finishedAgent != null) ResumeNPC(finishedAgent);
+            RestoreOtherNPCs();
+
             if (_bubble != null)
             {
                 Destroy(_bubble.gameObject);
                 _bubble = null;
             }
 
-            // Return to AR scene (if we came via SceneTransitionManager)
             if (SceneTransitionManager.Instance != null)
                 SceneTransitionManager.Instance.ReturnHome();
-        });
+        };
 
-        _chosenAgent    = null;
-        CurrentGameItem = null;
-        TargetItemKey   = null;
-        CurrentProfile  = null;
-        _conversation   = null;
-        _wrongAttempts  = 0;
-        _hintLevel      = 0;
+        // "Look Around" already exits dialogue framing before guessing starts, so by the time a
+        // session finishes we're normally already out of it — ExitDialogueMode() would no-op (and
+        // never fire its callback) in that case, so fall back to a plain fade-out instead of
+        // cutting straight to teardown with no masking at all.
+        if (_arMode != null && _arMode.IsInDialogueMode)
+            _arMode.ExitDialogueMode(teardown);
+        else if (_arMode != null)
+            _arMode.FadeOutThen(teardown);
+        else
+            teardown();
+
+        _chosenAgent         = null;
+        _chosenAgentWasMoved = false;
+        CurrentGameItem      = null;
+        TargetItemKey        = null;
+        CurrentProfile       = null;
+        _conversation        = null;
+        _wrongAttempts       = 0;
+        _hintLevel           = 0;
     }
 
     // ── Private — fallback dialogue ────────────────────────────────────────────
@@ -697,6 +962,11 @@ public class FindObjectTask : MonoBehaviour
 
             PauseNPC(agent);
 
+            // The floating task-eligibility icon lives outside the renderer hierarchy below (a
+            // separate object CharacterAgent controls, not a child of it), so disabling renderers
+            // doesn't hide it — without this it keeps floating in place over a now-invisible NPC.
+            agent.HideIcon();
+
             // Disable all renderers so the NPC is invisible
             Renderer[] rends = agent.GetComponentsInChildren<Renderer>(true);
             bool[] wasEnabled = new bool[rends.Length];
@@ -734,6 +1004,7 @@ public class FindObjectTask : MonoBehaviour
             var cc = frozen.agent.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = frozen.hadController;
 
+            frozen.agent.ShowIcon(TaskType.Find);
             ResumeNPC(frozen.agent);
         }
         _frozenAgents.Clear();
@@ -768,6 +1039,20 @@ public class FindObjectTask : MonoBehaviour
         // NPCWander uses NavMeshAgent; disable the component to stop it
         var wander = go.GetComponent<NPCWander>();
         if (wander != null) wander.enabled = false;
+
+        // CharacterMover is a separate component with its own Update() that keeps applying
+        // whatever axis/target NPCWander last gave it via SetInput() — disabling NPCWander only
+        // stops it from calling SetInput() again, it does NOT zero out the last input. Left alone,
+        // the "paused" NPC keeps walking on that stale input every frame (nothing left to stop it),
+        // so by the time Begin() sets its transform to the staging point, CharacterMover.Update()
+        // immediately drags it away again on the next frame — looking like it lands at a random
+        // spot. Zero the input before disabling the component outright so it can't move at all.
+        var mover = go.GetComponent<Controller.CharacterMover>();
+        if (mover != null)
+        {
+            mover.SetInput(Vector2.zero, go.transform.position + go.transform.forward, false, false);
+            mover.enabled = false;
+        }
     }
 
     private static void ResumeNPC(CharacterAgent agent)
@@ -776,6 +1061,8 @@ public class FindObjectTask : MonoBehaviour
         GameObject go = agent.gameObject;
         go.GetComponent<NPCRouteWander>()?.Resume();
         go.GetComponent<NPCPatrol>()?.Resume();
+        var mover = go.GetComponent<Controller.CharacterMover>();
+        if (mover != null) mover.enabled = true;
         var wander = go.GetComponent<NPCWander>();
         if (wander != null) wander.enabled = true;
     }
@@ -786,34 +1073,151 @@ public class FindObjectTask : MonoBehaviour
     {
         if (_bubble != null) Destroy(_bubble.gameObject);
 
-        // Prefer iconAnchor for UI placement when available because some NPC
-        // colliders include extra geometry and produce overly high bounds.max.y.
-        Vector3 spawnPos = worldPos;
-        if (agent != null && agent.iconAnchor != null)
-            spawnPos = agent.iconAnchor.position + Vector3.up * bubbleAboveHead;
-
-        GameObject bubbleGO;
         if (speechBubblePrefab != null)
         {
-            // Instantiate the designer-built prefab at world root
-            bubbleGO = Instantiate(speechBubblePrefab, spawnPos, Quaternion.identity);
-            bubbleGO.name = "SpeechBubble_" + agent.characterID;
+            // Prefer iconAnchor for placement when available because some NPC colliders include
+            // extra geometry and produce overly high bounds.max.y. Custom prefabs keep their own
+            // designed placement/canvas — not re-parented into the shared dialogue stack below.
+            Vector3 spawnPos = worldPos;
+            if (agent != null && agent.iconAnchor != null)
+                spawnPos = agent.iconAnchor.position + Vector3.up * bubbleAboveHead;
+
+            GameObject prefabGO = Instantiate(speechBubblePrefab, spawnPos, Quaternion.identity);
+            prefabGO.name = "SpeechBubble_" + agent.characterID;
+            _bubble = prefabGO.GetComponent<SpeechBubbleUI>() ?? prefabGO.AddComponent<SpeechBubbleUI>();
+            return;
         }
-        else
+
+        // Explicit RectTransform from the start — this GameObject used to get one implicitly via
+        // Canvas's own [RequireComponent(RectTransform)] when SpeechBubbleUI unconditionally added
+        // a Canvas. Now that it conditionally reuses an ancestor Canvas instead, a plain GameObject
+        // here would carry a plain Transform into a UI/Canvas hierarchy, which anchors incorrectly —
+        // almost certainly why the bubble ended up positioned off-screen.
+        GameObject bubbleGO = new GameObject("SpeechBubble_" + agent.characterID, typeof(RectTransform));
+
+        // Parent into the shared HUD_Selected_Objects stack, if this scene has one. Must
+        // SetParent() BEFORE AddComponent<SpeechBubbleUI>() — its Awake() checks for an ancestor
+        // Canvas to decide whether to reuse it instead of creating its own, and Awake() fires
+        // synchronously on AddComponent.
+        Transform stackParent = EnsureDialogueStackParent();
+        if (stackParent != null)
+            bubbleGO.transform.SetParent(stackParent, false);
+        // else: no shared stack in this scene — SpeechBubbleUI.Awake() finds no ancestor Canvas
+        // and falls back to its old standalone-Canvas behavior.
+
+        _bubble = bubbleGO.AddComponent<SpeechBubbleUI>();
+
+        if (stackParent != null)
+            RepositionBubbleInStack();
+    }
+
+    // ── Private — shared dialogue stack (HUD_Selected_Objects + bubble) ────────────
+    //
+    // Explicit, directly-computed positions — deliberately NOT a VerticalLayoutGroup. That was
+    // tried first and produced positions neither of us could predict or debug without visual
+    // access to the Editor. This is simpler to reason about: one parent ("DialogueStack"), and
+    // every child's anchoredPosition is a plain number this code computes itself.
+
+    private const string HudSelectedObjectsName = "HUD_Selected_Objects";
+    private const string DialogueStackName      = "DialogueStack";
+    private const float  DialogueStackSpacing   = 20f;
+    private Transform _dialogueStackParent; // cached once found/built for this scene load
+
+    // Cached the moment it's found — GameObject.Find() only searches ACTIVE objects, so once this
+    // is deactivated (see below), re-finding it by name would silently fail every time. Every
+    // show/hide/reposition call in this file must go through this cached reference, never
+    // GameObject.Find(HudSelectedObjectsName) again.
+    private GameObject _hudSelectedObjects;
+
+    /// <summary>
+    /// Locates "HUD_Selected_Objects" in the scene and ensures it (and the speech bubble) share a
+    /// single "DialogueStack" parent, both explicitly anchored top-center within it. Built fresh at
+    /// runtime rather than depending on a hand-authored scene container (the previous
+    /// "Chat_Container" setup was legacy and has been removed). Returns null if
+    /// HUD_Selected_Objects isn't present in this scene, so callers fall back to a standalone bubble.
+    /// </summary>
+    private Transform EnsureDialogueStackParent()
+    {
+        if (_dialogueStackParent != null) return _dialogueStackParent;
+
+        GameObject hud = _hudSelectedObjects != null ? _hudSelectedObjects : GameObject.Find(HudSelectedObjectsName);
+        if (hud == null) return null;
+        _hudSelectedObjects = hud;
+
+        // Already built (e.g. a previous Find Object session this scene load)?
+        if (hud.transform.parent != null && hud.transform.parent.name == DialogueStackName)
         {
-            // Fallback: create a plain GameObject and let SpeechBubbleUI build itself
-            bubbleGO = new GameObject("SpeechBubble_" + agent.characterID);
-            bubbleGO.transform.position = spawnPos;
+            _dialogueStackParent = hud.transform.parent;
+            return _dialogueStackParent;
         }
 
-        // Keep bubble at world root — do NOT parent to the NPC.
-        // The NPC is paused during dialogue, so no tracking is needed.
-        // Parenting would cause SpeechBubbleUI.Awake() to inherit the NPC's
-        // world scale (which can be >> 1 on imported humanoid models), making
-        // the canvas enormous on screen.
+        Canvas hostCanvas = hud.GetComponentInParent<Canvas>();
+        if (hostCanvas == null) return null; // don't build a UI hierarchy with nothing to render it
 
-        _bubble = bubbleGO.GetComponent<SpeechBubbleUI>()
-               ?? bubbleGO.AddComponent<SpeechBubbleUI>();
+        GameObject stackGO = new GameObject(DialogueStackName, typeof(RectTransform));
+        stackGO.transform.SetParent(hostCanvas.transform, false);
+
+        RectTransform stackRT = stackGO.GetComponent<RectTransform>();
+        stackRT.anchorMin        = new Vector2(0.5f, 1f);
+        stackRT.anchorMax        = new Vector2(0.5f, 1f);
+        stackRT.pivot            = new Vector2(0.5f, 1f);
+        stackRT.anchoredPosition = new Vector2(0f, -Screen.height * 0.035f);
+        stackRT.sizeDelta        = Vector2.zero; // just an anchor point — children are positioned explicitly, not auto-laid-out
+
+        hud.transform.SetParent(stackGO.transform, false);
+        hud.transform.SetAsFirstSibling();
+
+        RectTransform hudRT = hud.GetComponent<RectTransform>();
+        if (hudRT != null)
+        {
+            // Pin HUD_Selected_Objects directly at the stack's anchor point (top-center, no offset).
+            hudRT.anchorMin        = new Vector2(0.5f, 1f);
+            hudRT.anchorMax        = new Vector2(0.5f, 1f);
+            hudRT.pivot             = new Vector2(0.5f, 1f);
+            hudRT.anchoredPosition = Vector2.zero;
+            // Deliberately NOT resizing HUD_Selected_Objects (previously forced to a
+            // screen-percentage size here) — its authored 1200x220 turns out to be load-bearing:
+            // CardHandler's card-preview rendering (dedicated camera/layer compositing for
+            // Object_1/2/3) depends on that size to fit its content correctly. Shrinking it broke
+            // that rendering instead of fixing a real oversized-on-small-screens problem.
+        }
+
+        // Start hidden — it should only show once a tapped item is actually in it
+        // (ShowTappedItemThenReposition() reveals it), not for the whole story phase before any
+        // guessing has even started.
+        hud.SetActive(false);
+
+        _dialogueStackParent = stackGO.transform;
+        return _dialogueStackParent;
+    }
+
+    /// <summary>
+    /// Explicitly positions the bubble within the shared stack: directly below
+    /// HUD_Selected_Objects's actual current height when it's active, or right at the stack's own
+    /// anchor point (where HUD would be) when HUD is inactive/empty — so the two appear together
+    /// dynamically without a layout component guessing at it. Call whenever HUD's active state
+    /// might have just changed (session start, and after a tap populates/shows it).
+    /// </summary>
+    private void RepositionBubbleInStack()
+    {
+        if (_bubble == null || _dialogueStackParent == null) return;
+
+        RectTransform bubbleRT = _bubble.GetComponent<RectTransform>();
+        if (bubbleRT == null) return;
+
+        bubbleRT.anchorMin = new Vector2(0.5f, 1f);
+        bubbleRT.anchorMax = new Vector2(0.5f, 1f);
+        bubbleRT.pivot     = new Vector2(0.5f, 1f);
+
+        float yOffset = 0f;
+        if (_hudSelectedObjects != null && _hudSelectedObjects.activeInHierarchy)
+        {
+            RectTransform hudRT = _hudSelectedObjects.GetComponent<RectTransform>();
+            float hudHeight = hudRT != null ? hudRT.rect.height : 0f;
+            yOffset = -(hudHeight + DialogueStackSpacing);
+        }
+
+        bubbleRT.anchoredPosition = new Vector2(0f, yOffset);
     }
 
     // ── Private — nav UI ──────────────────────────────────────────────────────
@@ -826,13 +1230,159 @@ public class FindObjectTask : MonoBehaviour
         _navUI = navGO.AddComponent<DialogueNavigationUI>();
     }
 
-    // ── Private — tap detector ──────────────────────────────────────────────────
+    // ── Private — character face PiP ────────────────────────────────────────────
 
-    private void EnsureTapDetector()
+    /// <summary>
+    /// Shows a small live inset of the storyteller NPC's face, positioned beside the speech bubble
+    /// (hosted by SpeechBubbleUI so it stays correctly placed relative to it), active for the rest
+    /// of guessing. Renders the SAME live GameObject the bubble is speaking for (not a clone), so
+    /// any animator-driven reaction (e.g. SetTalking() during a wrong-guess follow-up) shows up
+    /// here automatically in real time — no extra wiring needed beyond keeping the camera framed on it.
+    /// </summary>
+    private void SetupFacePiP(CharacterAgent agent)
     {
-        if (_tapDetector != null) return;
-        _tapDetector = GetComponent<FindObjectTapDetector>() ?? gameObject.AddComponent<FindObjectTapDetector>();
-        _tapDetector.Listening = false;
-        _tapDetector.OnItemSelected += OnItemTapped;
+        if (agent == null) return;
+
+        if (_facePiPCamera == null)
+        {
+            GameObject camGO = new GameObject("FacePiPCamera");
+            _facePiPCamera = camGO.AddComponent<Camera>();
+            _facePiPCamera.fieldOfView = facePiPFieldOfView;
+            // Render everything, independent of whatever Camera.main's current mask happens to be
+            // (it can be mid-transition/pinned during AR dialogue mode) — this is a private closeup,
+            // not composited with anything, so there's no reason to inherit the main camera's mask.
+            _facePiPCamera.cullingMask = ~0;
+            // Always a plain solid-color clear. Copying Camera.main's clearFlags is wrong here:
+            // AR camera setups commonly use CameraClearFlags.Depth (skip clearing color, since the
+            // AR background compositor clears it instead) — with no other camera ever writing into
+            // this isolated RenderTexture, that would leave its color buffer uncleared/undefined,
+            // i.e. the PiP would show garbage or nothing instead of the NPC.
+            _facePiPCamera.clearFlags      = CameraClearFlags.SolidColor;
+            _facePiPCamera.backgroundColor = new Color(0.05f, 0.05f, 0.08f, 1f);
+            _facePiPCamera.nearClipPlane   = 0.05f;
+
+            _facePiPRT = new RenderTexture(256, 256, 16) { name = "FacePiPRenderTexture" };
+            _facePiPCamera.targetTexture = _facePiPRT;
+        }
+
+        PositionFacePiPCamera(agent);
+        _facePiPCamera.enabled = true;
+        _bubble?.ShowFacePiP(_facePiPRT);
+    }
+
+    /// <summary>
+    /// Locks the focus point onto <see cref="CharacterAgent.iconAnchor"/> when assigned — already
+    /// the trusted, per-character-calibrated "above the head" reference point used elsewhere in
+    /// this codebase for the floating icon and speech bubble anchoring (works correctly for both
+    /// humanoid and non-humanoid rigs, e.g. animals, since whoever set up each CharacterAgent placed
+    /// it by hand). Reusing it here means the PiP locks onto the same reliable position instead of
+    /// inferring "the head" from generic bounds, which can be thrown off by extra collider geometry
+    /// or unusual proportions. Falls back to the humanoid head bone, then a bounds estimate, only
+    /// when a character has no iconAnchor assigned.
+    ///
+    /// Camera DISTANCE still scales from the NPC's actual bounds height via FOV math (same approach
+    /// as ComputeCameraPose(), used for the main dialogue framing) — a fixed distance would frame a
+    /// small character (e.g. a cat) too distant to fill the shot, and a large one too close.
+    /// </summary>
+    private void PositionFacePiPCamera(CharacterAgent agent)
+    {
+        Bounds bounds = GetNPCBounds(agent.gameObject);
+
+        Vector3 focusPt;
+        if (agent.iconAnchor != null)
+        {
+            focusPt = agent.iconAnchor.position;
+        }
+        else
+        {
+            Animator anim = agent.GetComponentInChildren<Animator>();
+            Transform head = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            focusPt = head != null
+                ? head.position
+                : new Vector3(bounds.center.x, bounds.max.y - bounds.size.y * 0.1f, bounds.center.z);
+        }
+        focusPt += Vector3.up * facePiPVerticalOffset;
+
+        _facePiPCamera.fieldOfView = facePiPFieldOfView; // live — re-applied every call
+
+        float headFrameHeight = Mathf.Max(bounds.size.y * facePiPHeadHeightFraction, 0.02f);
+        float halfFrameH = headFrameHeight * 0.5f;
+        float distance   = halfFrameH / (facePiPScreenFillFraction * Mathf.Tan(facePiPFieldOfView * 0.5f * Mathf.Deg2Rad));
+        distance         = Mathf.Clamp(distance, facePiPMinDistance, facePiPMaxDistance);
+
+        // Stand where a viewer facing the NPC would be (agent.forward was already turned toward
+        // the player back in Begin()), then look back at the focus point.
+        Vector3 camPos = focusPt + agent.transform.forward * distance;
+        _facePiPCamera.transform.SetPositionAndRotation(camPos, Quaternion.LookRotation(focusPt - camPos, Vector3.up));
+    }
+
+    private void TeardownFacePiP()
+    {
+        _bubble?.HideFacePiP();
+
+        // Fully destroy rather than just disable — guarantees no stale camera/RenderTexture state
+        // (or GameObject) can linger visibly across a session boundary or scene transition.
+        // SetupFacePiP() rebuilds both fresh next session.
+        if (_facePiPCamera != null)
+        {
+            Destroy(_facePiPCamera.gameObject);
+            _facePiPCamera = null;
+        }
+        if (_facePiPRT != null)
+        {
+            _facePiPRT.Release();
+            Destroy(_facePiPRT);
+            _facePiPRT = null;
+        }
+    }
+
+    // ── Unity ──────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Keeps the face PiP camera's framing live while guessing is active, re-reading
+    /// facePiPDistance/facePiPFieldOfView/facePiPVerticalOffset every frame — so those Inspector
+    /// fields can be dragged during Play mode to dial in the framing interactively, instead of
+    /// needing a code change + re-test cycle each time.
+    /// </summary>
+    private void LateUpdate()
+    {
+        // Self-healing, every frame: HUD_Selected_Objects must only ever be visible while
+        // _hudShouldBeVisible is true (set in EnterGuessingPhase(), cleared in FinishSession() —
+        // deliberately NOT the same as _guessingActive, which a correct tap clears immediately via
+        // StopGuessing() while the bubble still has its success line to play; HUD must stay up
+        // until FinishSession() tears both down together). Rather than trust every possible
+        // reparenting/activation path (reparenting into DialogueStack, a stray activation from
+        // elsewhere, a timing race before Awake()'s direct reference takes effect) to never
+        // transiently show it, force it closed any frame it shouldn't be open — catches it
+        // regardless of the exact mechanism, within one frame.
+        if (_hudSelectedObjects != null && !_hudShouldBeVisible && _hudSelectedObjects.activeSelf)
+            _hudSelectedObjects.SetActive(false);
+
+        if (_guessingActive && _facePiPCamera != null && _chosenAgent != null)
+            PositionFacePiPCamera(_chosenAgent);
+
+        // Continuous, not event-triggered: HUD_Selected_Objects's active state can change from
+        // places this script doesn't control (existing Card code, or just toggling it by hand in
+        // the Inspector to test) — if the bubble only recomputed its position at specific trigger
+        // points (spawn, enter-guessing, after-tap), any OTHER change to HUD's active state left
+        // the bubble stuck at its old position while HUD jumped to its own fixed spot, landing the
+        // two exactly on top of each other. Checking every frame means the bubble always reflects
+        // HUD's actual current state, regardless of what changed it or when.
+        if (_bubble != null && _dialogueStackParent != null)
+            RepositionBubbleInStack();
+    }
+
+    /// <summary>Safety net: make sure we never leave a dangling subscription to the ubiquitous click event.</summary>
+    private void OnDestroy()
+    {
+        StopGuessing();
+        // Scene unload destroys _facePiPCamera's GameObject automatically, but the RenderTexture
+        // is a plain asset-like object, not scene content — release it explicitly so it doesn't leak.
+        if (_facePiPRT != null)
+        {
+            _facePiPRT.Release();
+            Destroy(_facePiPRT);
+            _facePiPRT = null;
+        }
     }
 }

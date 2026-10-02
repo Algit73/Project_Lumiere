@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 
 // this class will handle cursor actions like which object is currently being hover or which one we will click on
@@ -11,25 +12,19 @@ public class CursorHandler : MonoBehaviour
     private Transform _objectTr;
     private IClickable _clickable;
     private bool _isFound;
-    private GameObject LumiereFindObj;
-
-    private const string LUMIERE_FIND_NAME = "Lumiere_Find";
-    private Finding_Items Finding_Items_Component;
 
     private void Awake() => _mainCam = Camera.main;
 
-    private void Start() 
-    {
-        LumiereFindObj = GameObject.Find(LUMIERE_FIND_NAME);
-        if (LumiereFindObj == null)
-        {
-            Debug.LogError("CursorHandler: Lumiere_Find object not found in the scene.");
-            return;
-        }
-        Finding_Items_Component = LumiereFindObj.GetComponent<Finding_Items>();
-    }
     private void Update()
     {
+        // Don't let clicks/hover fall through UI (buttons, panels, etc.) onto world objects behind them.
+        if (IsPointerOverUI())
+        {
+            _isFound = false;
+            _objectTr = null;
+            return;
+        }
+
         Ray ray = _mainCam.ScreenPointToRay(Input.mousePosition);
         RaycastHit hit;
 
@@ -74,11 +69,20 @@ public class CursorHandler : MonoBehaviour
         }
 
         if (_isFound && Input.GetMouseButtonDown(0))
-        { 
+        {
             _clickable.OnClick();
-            Finding_Items_Component.OnObjectClick();
-        
         }
+    }
+
+    /// <summary>True when the pointer (mouse or, on touch devices, the active finger) is over a uGUI element.</summary>
+    private static bool IsPointerOverUI()
+    {
+        if (EventSystem.current == null) return false;
+
+        if (Input.touchCount > 0)
+            return EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId);
+
+        return EventSystem.current.IsPointerOverGameObject();
     }
 
     // private Transform FindRootTransform(Transform hitTransform)
