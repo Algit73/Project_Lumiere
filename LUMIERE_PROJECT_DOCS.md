@@ -85,7 +85,7 @@ Canvas
 | `FindObjectTask.cs` | Orchestrates the full Find-Object sequence (see §4): multi-line AI story → "Look Around" → guessing phase → correct/wrong/reveal handling → exit. Freezes/hides other NPCs while one is selected (including their floating icons) and moves the chosen one to an optional fixed `npcStagingPoint` for the session; restores both on exit. Hides the scene's "Lumiere_Button" (`lumiereButtonRef`, falls back to `GameObject.Find`) for the session's duration. Wires `SpeechBubbleUI.OnExitClicked`, `DialogueNavigationUI.OnLookAround`/`OnHint`. |
 | `CharacterAgent.cs` | MonoBehaviour on every NPC. Exposes `characterID`, `eligibleTaskTypes`, `iconAnchor`, `CurrentTask`. Controls optional `NPCFloatingIcon` — `ShowIcon(TaskType)` / `HideIcon()` delegate to it; silently no-op when component absent. |
 | `NPCFloatingIcon.cs` | Floating icon above NPC head. Supports a 3D model prefab (e.g. GLB) or a text-badge fallback. Starts hidden; `CharacterAgent` controls visibility. Billboard uses Y-axis-only rotation. Head position auto-detected via humanoid head bone → renderer bounds → collider fallback. |
-| `CharacterProfileSO.cs` / `CharacterProfile` | Unified NPC registry ScriptableObject. Each entry: `characterID` (must match `CharacterAgent.characterID`), `displayName`, `bio` (personality/description fed to the AI prompt), `lastUpdate` (AI-written narrative continuity, refreshed after each session). Create via `Tools > Lumiere > Create Character Registry Asset` (see §8). |
+| `CharacterProfileSO.cs` / `CharacterProfile` | Unified NPC registry ScriptableObject. Each entry: `characterID` (must match `CharacterAgent.characterID`), `displayName`, `ageRange`/`gender`/`creatureType`+`creatureDetail` (identity — fed into the AI prompt as a short descriptor via `KitchenFindGame.DescribeCharacterIdentity()`, and the basis for per-character TTS voice selection, planned), `bio` (personality/description fed to the AI prompt), `lastUpdate` (AI-written narrative continuity, refreshed after each session). Create via `Tools > Lumiere > Create Character Registry Asset` (see §8) — `creatureType` is auto-guessed from which Animator state-manager component (`CatStateManager`/`AnimalStateManager`) is present, everything else needs manual fill-in. |
 | `FindObjectSessionPool.cs` | Static pool of 2 fully-prepared Find-Object sessions (item + character + AI story split into lines + a pre-synthesized TTS `AudioClip` per line), maintained in `XR_Home` (`Lumier_MainController.Start()`) so "Find Object" plays back instantly instead of waiting on OpenAI/TTS round-trips. Generates sessions in parallel and tops itself back up to 2 every time one is consumed. Persists completed sessions to `Application.persistentDataPath/FindObjectSessionPool/` (JSON + mp3 per line) and loads them back on the next run before falling back to fresh API calls — see §16. |
 | `FillerLineBankSO.cs` / `FillerEntry` | ScriptableObject bank of hardcoded filler lines **with pre-recorded `AudioClip`s** (not live TTS) shown/played instantly on a wrong tap or hint request, to mask OpenAI latency. Create + populate via the `Tools > Lumiere > … Filler Line Bank …` menu items and `generate_filler_audio.py` (see §8). |
 | `TaskRandomizer.cs` | Finds all `CharacterAgent`s in the scene, picks N random ones, assigns random `TaskInstance`s. |
@@ -104,7 +104,7 @@ Canvas
 
 | File | Role |
 |---|---|
-| `SpeechBubbleUI.cs` | Speech bubble, sized as **percentages of `Screen.width`/`Screen.height`** computed at `Awake()` (not `CanvasScaler` reference-resolution scaling — see §9's note on this below). Does **not** unconditionally own a `Canvas`: reuses an ancestor Canvas when parented inside one (see `FindObjectTask.EnsureDialogueStackParent()`), only creates its own Screen Space Overlay Canvas when spawned standalone. Auto-builds hierarchy at runtime — plain solid-color panels, no custom shader/`RoundedCorners` (removed; see §9 for what the glow artifact actually was). Contains: speaker label, dialogue text, replay button ("`>`"), speech-speed slider (0.5–2.0×), exit button ("`X`", top-right) — all plain ASCII glyphs, not emoji/symbol unicode, since TMP's default font asset doesn't guarantee those glyphs exist. Also builds a **secondary helper panel** directly below the main panel (`ShowHelper()`/`ShowHelperFiller()`/`HideHelper()`) for wrong-guess/hint text, and hosts the **character face PiP** (`ShowFacePiP()`/`HideFacePiP()`, §17.2) positioned immediately left of the main panel. Fires `OnExitClicked`. (The hint/"reveal answer" button used to live here as a tiny corner badge — it's now on `DialogueNavigationUI`, see below.) |
+| `SpeechBubbleUI.cs` | Speech bubble, sized as **percentages of `Screen.width`/`Screen.height`** computed at `Awake()` (not `CanvasScaler` reference-resolution scaling — see §9's note on this below). Does **not** unconditionally own a `Canvas`: reuses an ancestor Canvas when parented inside one (see `FindObjectTask.EnsureDialogueStackParent()`), only creates its own Screen Space Overlay Canvas when spawned standalone. Auto-builds hierarchy at runtime — plain solid-color panels, no custom shader/`RoundedCorners` (removed; see §9 for what the glow artifact actually was). Contains: speaker label, dialogue text, replay button ("`>`"), speech-speed slider (0.5–2.0×), exit button ("`X`", top-right) — all plain ASCII glyphs, not emoji/symbol unicode, since TMP's default font asset doesn't guarantee those glyphs exist. Also builds a **secondary helper panel** directly below the main panel (`ShowHelper()`/`ShowHelperFiller()`/`HideHelper()`) for wrong-guess/hint text, a **keyword chip row** along the very bottom of the main panel (`ShowKeywords(List<string>)` — one rounded pill per keyword via `BuildKeywordChip()`, sized to its own text, backed by a procedurally-generated rounded-rect sprite (`GetOrCreateChipSprite()`, no custom shader); populated from the AI story's `keywords` JSON field, shown only once guessing starts via `FindObjectTask.EnterGuessingPhase()`, not any earlier), and hosts the **character face PiP** (`ShowFacePiP()`/`HideFacePiP()`, §17.2) positioned immediately left of the main panel. Fires `OnExitClicked`. (The hint/"reveal answer" button used to live here as a tiny corner badge — it's now on `DialogueNavigationUI`, see below.) |
 | `DialogueNavigationUI.cs` | Screen-space ◀ ▶ nav arrows, swapped for a single "Look Around" button (`ShowLookAround()`/`OnLookAround`) on the last story line. Swapped back to ◀ ▶ once guessing starts (`Show()`) so the player can keep re-reading the story throughout guessing, not just before it. Also owns the hint/"reveal answer" button ("`!`", gold, `72×72`), centered between ◀ ▶, shown only via `ShowHintButton()`/hidden via `HideHintButton()` (not part of the normal arrow show/hide cycle) — fires `OnHint`. Auto-builds its own Canvas. Wired by FindObjectTask. |
 | `ARDialogueMode.cs` | Handles AR↔3D transition: disables ARCameraBackground + TrackedPoseDriver, tweens camera to NPC framing pose, manages screen-fade overlay. Singleton. `FadeOutThen(callback)` fades to black, runs `callback`, then **always fades back in** — even though a real scene load triggered inside `callback` would destroy this object and make that moot — so the cover can never get stuck opaque when no scene load actually happens (e.g. `SceneTransitionManager.Instance` is `null` because the Focus Scene was opened directly rather than via the AR scene's hand-off). |
 | `RoundedCorners.cs` | Component that feeds `cornerRadius` to the `Custom/RoundedUI` shader for panel aesthetics. |
@@ -215,7 +215,9 @@ OnLookAroundClicked()
   • EnterGuessingPhase() → Interactive.OnAnyInteractiveClicked += OnItemTapped; resets the
     single HUD card slot (index 1 / "Object_2"); DialogueNavigationUI.Show() swaps the "Look
     Around" button back for ◀ ▶ (player can keep re-reading the story throughout guessing);
-    SetupFacePiP() starts the live NPC face inset, shown beside the bubble (§17.2)
+    SetupFacePiP() starts the live NPC face inset, shown beside the bubble (§17.2);
+    SpeechBubbleUI.ShowKeywords() reveals the story's keywords in a thin strip at the bottom
+    of the bubble — a quick reminder of what/why while searching, not shown any earlier
         ↓
 [User taps any scene object — ubiquitous Interactive.OnAnyInteractiveClicked fires]
 OnItemTapped(Interactive) [only acts while _guessingActive]
@@ -368,24 +370,31 @@ Inspector fields: `fadeDuration` (0.35s), `moveDuration` (0.8s), `fadeColor` (bl
 | `Tools > Android Debug Setup` | `AndroidDebugSetup.cs` | Configures Build Settings for Android ADB debugging. |
 | `Tools > Lumiere > Create Character Registry Asset` | `CharacterRegistryTools.cs` | Creates `Assets/ScriptableObjects/CharacterRegistry.asset` (a `CharacterProfileSO`), auto-populated with one entry per `CharacterAgent.characterID` found in the open scene. Fill in `displayName`/`bio` per entry, then assign the asset to `Lumier_MainController.findGameRegistry` and `FindObjectTask.characterRegistry`. |
 | `Tools > Lumiere > Refresh Character Registry From Scene` | `CharacterRegistryTools.cs` | Adds any newly-found `characterID`s to the existing registry without touching existing entries. |
-| `Tools > Lumiere > Create Filler Line Bank Asset` | `FillerLineBankTools.cs` | Creates `Assets/ScriptableObjects/FillerLineBank.asset` (a `FillerLineBankSO`) pre-populated with predefined wrong-guess/hint filler texts (audio clips not yet assigned). Assign the asset to `FindObjectTask.fillerBank`. |
-| `Tools > Lumiere > Export Filler Texts To JSON` | `FillerLineBankTools.cs` | Writes `Assets/Scripts/OpenAI/Tools/filler_lines.json` so the offline Python generator narrates the exact same text shown in the bubble. |
-| `Tools > Lumiere > Auto-Assign Filler Audio Clips` | `FillerLineBankTools.cs` | After running `generate_filler_audio.py`, matches the generated `.mp3` files (by filename order) back onto the `FillerLineBankSO` entries. |
+| `Tools > Lumiere > Create Filler Line Bank Asset` | `FillerLineBankTools.cs` | **Legacy** — superseded by Filler Phrase Bank below. Creates `Assets/ScriptableObjects/FillerLineBank.asset` (a `FillerLineBankSO`) pre-populated with predefined wrong-guess/hint filler texts, one fixed voice. Assign the asset to `FindObjectTask.fillerBank` only as a fallback if `fillerPhraseBank` is unassigned. |
+| `Tools > Lumiere > Export Filler Texts To JSON` | `FillerLineBankTools.cs` | **Legacy**, see above. Writes `Assets/Scripts/OpenAI/Tools/filler_lines.json` for `generate_filler_audio.py`. |
+| `Tools > Lumiere > Auto-Assign Filler Audio Clips` | `FillerLineBankTools.cs` | **Legacy**, see above. |
+| `Tools > Lumiere > Create Filler Phrase Bank Asset` | `FillerPhraseBankTools.cs` | Creates `Assets/ScriptableObjects/FillerPhraseBank.asset` (a `FillerPhraseBankSO`), pre-populated with the 4-part stitched phrase texts for wrong-guess and hint fillers (no audio yet). Assign the asset to `FindObjectTask.fillerPhraseBank`. |
+| `Tools > Lumiere > Export Filler Phrases To JSON` | `FillerPhraseBankTools.cs` | Writes `Assets/Scripts/OpenAI/Tools/filler_phrases.json` (phrase texts + the voice id list) for `generate_filler_phrase_audio.py`. |
+| `Tools > Lumiere > Auto-Assign Filler Phrase Clips` | `FillerPhraseBankTools.cs` | After running `generate_filler_phrase_audio.py`, parses each generated filename (`<context>_<part>_<index>_<voiceId>.mp3`) and assigns it onto the matching phrase's per-voice `VoiceClip` list. |
 
 ### Filler audio generation pipeline (offline, Python)
 
-`Assets/Scripts/OpenAI/Tools/generate_filler_audio.py` synthesizes the filler-line audio via the
-OpenAI TTS API (reuses the same `OPENAI_KEY.txt` as `OpenAIBasics.cs`). Not part of the Unity
-runtime — run manually whenever filler texts change:
+**Current (per-character-voice) pipeline** —
+`Assets/Scripts/OpenAI/Tools/generate_filler_phrase_audio.py` synthesizes ONE clip per phrase PER
+VOICE via the OpenAI TTS API (reuses the same `OPENAI_KEY.txt` as `OpenAIBasics.cs`). Not part of
+the Unity runtime — run manually whenever phrase texts change:
 
 ```
-1. Unity:   Tools > Lumiere > Create Filler Line Bank Asset   (first time only)
-2. Unity:   Tools > Lumiere > Export Filler Texts To JSON
+1. Unity:   Tools > Lumiere > Create Filler Phrase Bank Asset   (first time only)
+2. Unity:   Tools > Lumiere > Export Filler Phrases To JSON
 3. Shell:   pip install requests
-            python Assets/Scripts/OpenAI/Tools/generate_filler_audio.py
-            → writes Assets/Audio/Fillers/Wrong/wrong_NN.mp3, Assets/Audio/Fillers/Hint/hint_NN.mp3
-4. Unity:   Tools > Lumiere > Auto-Assign Filler Audio Clips
+            python Assets/Scripts/OpenAI/Tools/generate_filler_phrase_audio.py
+            → writes Assets/Audio/FillerPhrases/wrong_part1_00_alloy.mp3, ...
+4. Unity:   Tools > Lumiere > Auto-Assign Filler Phrase Clips
 ```
+
+**Legacy (single-voice) pipeline** — `generate_filler_audio.py`, same shape as above but one fixed
+voice and full pre-written sentences instead of stitched phrases; kept only as a fallback path.
 
 ---
 
@@ -407,6 +416,11 @@ runtime — run manually whenever filler texts change:
 | `ARDialogueFader` (the black screen-fade overlay) stayed stuck fully opaque after a Find Object session ended | `ARDialogueMode.FadeOutThen()` faded to black, ran its callback (which calls `SceneTransitionManager.Instance.ReturnHome()`), and deliberately never faded back in — on the assumption the triggered scene load destroys it and a fresh, hidden one renders in its place. That assumption breaks whenever `SceneTransitionManager.Instance` is `null` (e.g. opening the Focus Scene directly rather than via the AR scene's `GoTo()` hand-off) — `ReturnHome()` silently no-ops, no scene load happens, and the fader stays opaque with `blocksRaycasts = true`, swallowing all input. **Fixed:** `FadeOutThen()` now unconditionally fades back in after its callback runs — harmless if a real scene load does happen (the fade-back-in coroutine is just destroyed with the old scene), but reliably lifts the cover when it doesn't. |
 | NPC landed at a seemingly random spot instead of the assigned `npcStagingPoint` | `PauseNPC()` disabled `NPCWander`, but actual movement is driven by a separate `Controller.CharacterMover` component with its own `Update()` that keeps applying whatever axis/target `NPCWander` last gave it via `SetInput()` — disabling `NPCWander` only stops it from calling `SetInput()` again, it doesn't zero that cached input, so the "paused" NPC kept walking on residual momentum right past the position `Begin()` had just set. **Fixed:** `PauseNPC()`/`ResumeNPC()` now also zero and disable/re-enable `CharacterMover`, so a staged NPC genuinely can't move. |
 | `GlowEffect.Activate()` did nothing — no crash, no visible glow | Three separate bugs, all hit hard by runtime `AddComponent<GlowEffect>()` (the reveal flow's approach — see §4 and the `GlowEffect.cs` row in §3.8): (1) `Activate()` called before `Start()` had run (deferred until the component's next update) threw a `NullReferenceException` on `glowMaterial.renderQueue` — silently killed before the glow coroutine ever started; (2) `_EmissionColor` was being set without ever enabling the shader's `_EMISSION` keyword, which does nothing visually on a material that's never had that toggled in its Inspector; (3) the renderer lookup used `GetComponent<Renderer>()` on exactly the GameObject the script lives on, and defaulted `glowMaterialIndex` to `1` (assuming a dedicated second "glow" material slot) — most item prefabs have the mesh (and its `Renderer`) on a *child* transform with only one material, so both silently found nothing. **Fixed:** material resolution extracted into an idempotent `EnsureMaterial()` called from both `Start()` and the top of `Activate()`; it now also enables `_EMISSION`, uses `GetComponentInChildren<Renderer>()`, and clamps the material index into whatever range the renderer actually has instead of requiring a slot that doesn't exist. |
+| Filler phrase audio generation 400'd on OpenAI's "ballad" voice | `CharacterVoiceMap`/`FillerPhraseBankTools.VoiceIds` included the newer OpenAI voices (ash/ballad/coral/sage/verse), which the `tts-1`/`tts-1-hd` models `OpenAITTSManager` actually uses don't support. **Fixed:** both restricted to the 6 "classic" voices (alloy/echo/fable/onyx/nova/shimmer); some age/gender combinations now share a voice as a result (e.g. all Seniors → Fable). |
+| Glow effectively invisible on `Watermelon_Fridge` specifically (code "worked", nothing visible) | `GlowEffect` only ever glowed a single material slot (`glowMaterialIndex`). Most items have one material, so this went unnoticed — but many low-poly props (Kenney's food-kit models in particular) are built from several flat-colored materials, one per region: `Watermelon_Fridge` has 7 (rind/stripes/flesh/seeds/stem/etc, see `watermelon.dae`'s `library_materials`). Glowing only whichever one resolved to the configured index lit up a sliver of the mesh at best. **Fixed:** `GlowEffect` now glows every material on the renderer (`glowMaterials` list) instead of one indexed slot; `glowMaterialIndex` removed. |
+| Glow still invisible on `Meat_Sandwich_Fridge` after the above fix | Different shape of the same underlying problem: the watermelon fix assumed ONE renderer with several material slots, but `Meat_Sandwich_Fridge` (`sub.dae`) is 7 SEPARATE `<node>`s (bread, lettuce, meat, tomatoes x3), each its own child GameObject with its own `Renderer` — `GetComponentInChildren<Renderer>()` (singular) only ever found the first one. **Fixed:** switched to `GetComponentsInChildren<Renderer>()` (plural), looping every renderer's every material — covers both a single multi-material mesh and several separate pieces the same way. |
+| "Fast" follow-up model (`gpt-5-nano`) was actually slower than the main model (`gpt-5-mini`) | Benchmarked with `Assets/Scripts/OpenAI/Tools/test_model_speed.py` (3 trials/model, real API calls, not part of the runtime): `gpt-5-mini` avg ~4.2-5.5s/call, `gpt-5-nano` avg ~8.9-9.1s/call, `gpt-5.6-luna` (the low-cost/high-volume tier of the newer gpt-5.6 family) avg ~2.3s — faster than the rest of gpt-5, but `gpt-4o-mini`/`gpt-4.1-nano` both still beat it at ~0.6-0.7s. The whole `gpt-5` family appears to carry high latency overhead regardless of size/generation tier (likely internal reasoning steps even on the cheapest variants). **Fixed:** `OpenAIBasics.FAST_MODEL` set to `gpt-4o-mini`. Re-run that script to re-evaluate if a new model becomes available. |
+| **Not yet fixed**: choosing a difficulty on the pre-game gate doesn't affect the session about to start, only the *next* one | `FindObjectSessionPool` keeps 2 sessions pre-generated in the background, each baking in `maxStoryLines`/`vocabularyGuidance` from whatever `FindObjectDifficultyManager.Current` was **at generation time** — which happens well before the player ever opens the difficulty picker. Picking a difficulty in `FindObjectDifficultyUI` only affects sessions generated *after* that point (i.e. the replacement slot(s) the pool tops up with), not the one about to be consumed, which was already baked with the old/default setting. Flagged by the user 2026-10-14, explicitly deferred ("address later") — needs a fix along the lines of: re-generating/discarding the about-to-be-consumed session's story if the difficulty changed since it was generated, or deferring story generation until difficulty is actually known. |
 
 ---
 
@@ -598,11 +612,19 @@ placeholder lines only if that also times out.
 ### Disk persistence
 Each completed session is written to
 `Application.persistentDataPath/FindObjectSessionPool/<guid>/`:
-- `session.json` — item key, character id, the running `_conversation` (role+content pairs, so
-  wrong-guess/hint follow-ups still have full context after a session is loaded from disk),
-  and per-line text.
+- `session.json` — `schemaVersion`, item key, character id, the running `_conversation`
+  (role+content pairs, so wrong-guess/hint follow-ups still have full context after a session is
+  loaded from disk), and per-line text.
 - `line_0.mp3`, `line_1.mp3`, … — the actual synthesized audio, copied from the OpenAI TTS
   response's cache file.
+
+**`schemaVersion`** (`FindObjectSessionPool.CurrentSchemaVersion`): bump it whenever a change
+affects what a saved session's audio/content should look like (e.g. the per-character voice
+mapping, §17.2 item 2). A session loaded with a mismatched version is treated the same as a
+corrupt one — discarded and regenerated — rather than silently replayed with stale content. Caught
+one real case already: after adding voice selection, the two sessions already on disk kept getting
+replayed with the old default voice for 2 full play-throughs before the mismatch would have
+otherwise surfaced.
 
 On load, `KitchenFindGame.GetItemByKey()` reconstructs the item from its key and
 `CharacterProfileSO.GetProfile()` re-resolves the character from the *current* registry (so
@@ -647,7 +669,120 @@ item is the current session's target (not a click-driven reaction, and not gener
 items/tasks yet). See the `GlowEffect.cs` row in §3.8 and the Known Issues entry in §9 for the bugs
 that had to be fixed before it actually worked.
 
-### 17.2 Character face picture-in-picture during guessing — ✅ Implemented (2026-10-02, repositioned 2026-10-05)
+### 17.2 Character identity → voice, prompt revision, difficulty, continuous play, demo/accessibility settings
+Seven-item roadmap agreed 2026-10-07, built one at a time:
+
+1. **✅ Character metadata (2026-10-07)** — `CharacterProfile` gained `ageRange`/`gender`/
+   `creatureType`+`creatureDetail` (§3.3), fed into the AI prompt as a short identity descriptor
+   (`KitchenFindGame.DescribeCharacterIdentity()`). `CharacterRegistryTools` auto-guesses
+   `creatureType` from the Animator state-manager component present on each NPC.
+2. **✅ Voice selection (2026-10-07)** — `CharacterVoiceMap.cs` (`Assets/Scripts/OpenAI/`) maps
+   `ageRange`+`gender` → an OpenAI `Voice` (baked into the audio at synthesis time) and
+   `creatureType` → a pitch multiplier (applied at playback via `AudioSource.pitch`, not baked in
+   — Unity's simple AudioSource couples pitch with playback speed as a side effect, an accepted
+   tradeoff rather than a real pitch-shift DSP effect). `OpenAITTSManager`/`TTSManager` gained
+   optional `voiceOverride`/`pitch` parameters on `Speak()`/`SynthesizeAsync()`/`PlayClip()`
+   (all backward compatible — existing single-argument call sites like `Finding_Items.cs` are
+   unaffected). `FindObjectSessionPool.GenerateAsync()` passes the session's voice into
+   `PreSynthesizeAsync()` so the pooled story audio already sounds like the character.
+   `SpeechBubbleUI.SetVoice(voice, pitch)` — called once by `FindObjectTask` right after
+   `SpawnBubble()`, from `CharacterVoiceMap` via `CurrentProfile` — carries both through every
+   `Speak()`/`PlayClip()` call the bubble makes for the rest of the session (live follow-ups,
+   fillers), not just the initial pooled story, so the voice stays consistent throughout.
+3. **✅ Difficulty levels (2026-10-08)** — `FindObjectDifficultyManager.cs` (`Assets/Scripts/Tasks/`):
+   a plain static singleton (not a ScriptableObject asset — the point is a presenter changing it
+   live during a demo, not authoring it once at design time), holding `Current`
+   (`FindObjectDifficulty`: Easy/Medium/Hard) + `OnDifficultyChanged` event, and a per-level
+   `FindObjectDifficultySettings` table (`wrongAttemptsForHint`, `maxStoryLines`,
+   `vocabularyGuidance`). Not persisted across app restarts — always starts at Medium.
+   `FindObjectTask`'s old fixed `wrongAttemptsForHint` Inspector field is gone, replaced by
+   `FindObjectDifficultyManager.CurrentSettings.wrongAttemptsForHint` read live at the point of
+   use. `maxStoryLines`/`vocabularyGuidance` exist but aren't consumed yet — that's item 4.
+4. **✅ Prompt revision (2026-10-14)** — `KitchenFindGame.BuildInitialMessages()` now explicitly
+   requires FIRST PERSON narration ("I need...", never "{charName} needs..." or the character's own
+   name) — applied to all five prompts (initial story, wrong-guess, hint/glow-reveal, full-reveal,
+   success), since each is a separate turn the model could otherwise drift out of character on.
+   Also now difficulty-aware: `maxStoryLines`/`vocabularyGuidance` (item 3) are read from
+   `FindObjectDifficultyManager.CurrentSettings` and folded into the instructions, and the
+   surrounding wording was tightened down generally (less verbose instruction-following overhead).
+5. **✅ Continuous play (2026-10-29)** — after a correct guess and its success line,
+   `DialogueNavigationUI.ShowPlayAgainChoice()` shows "Find another" / "I'm done" (events
+   `OnPlayAgain` / `OnDone`). `FindObjectTask.FinishSession(bool playAgain = false)`: with `true`
+   it runs the normal teardown but skips `ReturnHome()` and keeps the Lumiere button hidden, then
+   `BeginNextRoundAfterFade()` calls `Begin()` after the fade-back-in, consuming the next pooled
+   session. Difficulty carries over between rounds. Not yet device-tested.
+6. **✅ Demo/config panel for Find Object (2026-10-08, re-gated 2026-10-08)** —
+   `FindObjectDifficultyUI.cs` (`Assets/Scripts/UI/`): Easy/Medium/Hard picker plus a live readout
+   of what that level actually changes (wrong-taps-before-hint, target story length, vocabulary
+   guidance) — shown in plain sight, not buried in the Inspector, since the point is a presenter
+   demonstrating it live. Writes to `FindObjectDifficultyManager` (item 3) via a
+   `OnDifficultyChosen` event the caller decides what to do with.
+   **Acts as a pre-game gate, not an in-session panel**: owned by `Lumier_MainController` (not
+   `FindObjectTask`), opened in the Main Scene right after "Find" is picked from the task menu —
+   `HandleTaskSelected(TaskType.Find)` no longer starts the game immediately; it opens the panel
+   and defers the actual scene transition (`StartFindObjectGame()`, the logic that case used to
+   run inline) to `OnDifficultyChosen`. Closing the panel without picking a level just cancels, like
+   closing any other menu. (An earlier version of this wired the panel to the Lumiere button
+   instead, opened mid-session — reverted; the Lumiere button is back to its original
+   hide-during-a-session behavior, §9.)
+7. **✅ General accessibility settings (2026-10-08)** — `AccessibilitySettings.cs`: static,
+   PlayerPrefs-persisted (unlike item 3's difficulty, which deliberately resets every launch) font
+   size / text color / panel background color, with an `OnChanged` event.
+   `AccessibilitySettingsUI.cs`: swatch-based picker (not a full HSV picker — deliberately simple)
+   + a font-size stepper, opened by rebinding the scene's existing gear-icon Settings button
+   (previously wired to `UIManager.BackToMenu()`) — auto-added by `Lumier_MainController.Awake()`,
+   which also exposes a `settingsButton` field so the button reference can be assigned normally in
+   the Inspector despite the component itself only existing once auto-added at runtime (passed
+   through via `SettingsButtonOverride`, consumed in `Start()` so it's available whichever order
+   `Awake()`s run in). `SpeechBubbleUI.ApplyAccessibilitySettings()` applies all three to its body/
+   helper text and both panel backgrounds at build time, and live via the `OnChanged` event while
+   a bubble is on screen (subscribed in `OnEnable`/unsubscribed in `OnDisable`).
+
+**New Inspector fields from this step** — `Lumier_MainController.settingsButton`: drag the existing
+gear-icon Settings button here.
+
+#### Follow-on: filler speech overhaul + fast-model follow-ups (2026-10-14)
+Not part of the original 7 items, but fell directly out of testing them:
+- **`FillerPhraseBankSO.cs`** (`Assets/Scripts/Tasks/`) supersedes `FillerLineBankSO` for Find
+  Object's wrong-guess/hint fillers (that class/its field on `FindObjectTask` are left in place,
+  now just a legacy fallback if `fillerPhraseBank` is unassigned). Instead of one flat bank of
+  pre-written full sentences in one fixed voice, a `FillerPhraseSet` holds 4 short phrase pools
+  (acknowledgment / reaction / status / transition — e.g. "Hmmmm" / "nice try" / "we're not far" /
+  "let's try again") stitched together at playback into one longer line, with **one pre-recorded
+  clip per phrase per character voice** (`VoiceClip`, keyed by `OpenAI.Voice.Id`) so every
+  character's fillers actually sound like them, not one fixed narrator.
+- **`SpeechBubbleUI.ShowHelperStitchedFiller(List<FillerPhrase>)`** plays the 4 clips back-to-back
+  via a coroutine (`PlayStitchedFillerRoutine`), using whichever clip matches the bubble's own
+  `_voice.Id` (falls back to any available clip for that phrase rather than silence). Once all 4
+  finish, a "Thinking…" indicator (`ThinkingIndicatorRoutine`, a small animated label in the
+  corner of the helper panel) takes over until the real API response arrives and calls
+  `ShowHelper()`/`HideHelper()` (both now call `StopFillerAndThinking()` first) — directly fixes
+  the old problem: a short single-sentence filler finishing well before the real response, leaving
+  a silent, unindicated dead gap that looked broken.
+- **Generation pipeline** mirrors the old one but fans out per voice:
+  `Tools > Lumiere > Create Filler Phrase Bank Asset` → `Export Filler Phrases To JSON`
+  (`filler_phrases.json`) → `generate_filler_phrase_audio.py` (loops every phrase × every voice in
+  `FillerPhraseBankTools.VoiceIds`, matching `CharacterVoiceMap`'s voice set) → `Auto-Assign Filler
+  Phrase Clips` (parses `<context>_<part>_<index>_<voiceId>.mp3` filenames back onto the bank).
+- **Fast model for follow-ups**: `OpenAIBasics.FAST_MODEL` (`"gpt-4o-mini"`, see §9's benchmark
+  entry for why not `gpt-5-nano`) is now used for every `RunFollowupAsync()` call (wrong-guess/
+  hint/success/reveal — all low-stakes, latency-sensitive) via
+  `KitchenFindGame.SendAsync(conversation, useFastModel: true)`; the main story turn (which
+  sets up the whole session) still goes through the better/slower `GPT_5_MINI`. Both
+  `ContinueChatAsync()`/`SendAsync()` gained an optional model parameter, defaulting to the
+  original (unchanged) behavior for any other caller.
+
+#### Follow-on: guessing-phase polish (2026-10-29)
+- **Tap guard**: `FindObjectTask._processingTap` is set when a tap/hint click is accepted and
+  cleared via `onComplete` on every `RunFollowupAsync()` call; `OnItemTapped()` ignores taps while
+  it's set, so rapid re-tapping can't stack overlapping fillers/replies. Gating is central (the
+  `Interactive.OnAnyInteractiveClicked` funnel), not by disabling colliders/raycasts. Reset in
+  `Begin()`/`FinishSession()` too.
+- **Helper panel hidden on a correct tap**: `HandleCorrectTap()` calls `_bubble.HideHelper()`.
+- **No double filler**: the wrong-guess and glow-reveal prompts tell the model a spoken reaction
+  already played, so replies skip their own opener.
+
+### 17.3 Character face picture-in-picture during guessing — ✅ Implemented (2026-10-02, repositioned 2026-10-05)
 `FindObjectTask.SetupFacePiP()`/`PositionFacePiPCamera()`/`TeardownFacePiP()` own a second `Camera`
 ("FacePiPCamera") that frames the NPC's head (`Animator.GetBoneTransform(HumanBodyBones.Head)`,
 aimed slightly above it since the bone sits near the neck/jaw; falls back to NPC bounds center),
@@ -661,7 +796,7 @@ bubble is speaking for, so `SetTalking()`'s existing "IsTalking" animator toggle
 throughout guessing, including during wrong-guess follow-ups) shows up here automatically — no
 extra reaction-triggering plumbing was needed beyond the camera itself.
 
-### 17.3 HUD card redesign — beyond 3 objects / carousel
+### 17.4 HUD card redesign — beyond 3 objects / carousel
 Current `CardHandler` design: one dedicated `Camera` + one dedicated Unity `Layer` per slot
 (`camTr1/2/3` → `"Card UI 1/2/3"`). This hard-caps at Unity's 32-layer budget (many already spoken
 for) and wastes render cost on cameras for off-screen slots. Recommended redesign when more than

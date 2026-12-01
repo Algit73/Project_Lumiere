@@ -1,0 +1,56 @@
+{
+    "voices": [
+        "alloy",
+        "echo",
+        "fable",
+        "onyx",
+        "nova",
+        "shimmer"
+    ],
+    "wrong": {
+        "part1": [
+            "Hmmmm",
+            "Oooh",
+            "Ahaaaa",
+            "Let's see",
+            "OK"
+        ],
+        "part2": [
+            "I see",
+            "Nice try",
+            "Interesting",
+            "Nice shot"
+        ],
+        "part3": [
+            "We're not far",
+            "It's still not there"
+        ],
+        "part4": [
+            "Let's think again",
+            "Let's try again",
+            "Let me explain it again"
+        ]
+    },
+    "hint": {
+        "part1": [
+            "Sure",
+            "OK",
+            "No problem",
+            "Alright"
+        ],
+        "part2": [
+            "Let's help",
+            "I'll give you a hint",
+            "Here's something"
+        ],
+        "part3": [
+            "Let's narrow it down",
+            "Let's take a closer look"
+        ],
+        "part4": [
+            "Here's a clue",
+            "Let me point you closer",
+            "Let's figure it out together"
+        ]
+    }
+}

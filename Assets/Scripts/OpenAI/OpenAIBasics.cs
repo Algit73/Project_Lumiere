@@ -26,6 +26,33 @@ public class OpenAIBasics //: MonoBehaviour
     string GPT4_VISION_MODEL= "gpt-4-vision-preview";
     string GPT_5_MINI= "gpt-5-mini";
 
+    /// <summary>
+    /// Every chat-completion model candidate actually benchmarked for Find Object's follow-up
+    /// turns (wrong-guess nudge, hint, success line — see RunFollowupAsync/FAST_MODEL below),
+    /// via Assets/Scripts/OpenAI/Tools/test_model_speed.py (3 trials each, real API calls).
+    /// Kept here, named, so swapping FAST_MODEL later is a one-line change instead of needing to
+    /// re-run the benchmark or remember these strings. Re-run that script to refresh these numbers
+    /// if it's ever worth re-evaluating (new model release, pricing change, etc.) — avg latencies
+    /// below are from the run on 2026-10-14/15 and will drift over time.
+    /// </summary>
+    public static class FollowUpModelCandidates
+    {
+        public const string Gpt5Mini    = "gpt-5-mini";    // avg ~4.2-5.5s — current MAIN STORY model (see GPT_5_MINI above), NOT used for follow-ups
+        public const string Gpt5Nano    = "gpt-5-nano";     // avg ~8.9-9.1s — SLOWEST despite the name; gpt-5 family carries high latency regardless of tier
+        public const string Gpt5_6Luna  = "gpt-5.6-luna";   // avg ~2.3s — gpt-5.6 family's low-cost/high-volume tier; faster than rest of gpt-5, still ~3.5x slower than the two below
+        public const string Gpt4oMini   = "gpt-4o-mini";    // avg ~0.6-0.7s — FASTEST tier, currently FAST_MODEL
+        public const string Gpt41Nano   = "gpt-4.1-nano";   // avg ~0.6-0.7s — tied with Gpt4oMini, untested for output-quality/instruction-following vs. it
+        public const string Gpt35Turbo  = "gpt-3.5-turbo";  // avg ~1.0-1.3s — older, fine if the newer ones ever become unavailable
+    }
+
+    /// <summary>
+    /// Used for low-stakes, latency-sensitive follow-up turns (wrong-guess nudge, hint, success
+    /// line) where response quality matters far less than speed, since the main story (which sets
+    /// up the whole session) still goes through GPT_5_MINI. See KitchenFindGame.SendAsync(useFastModel:).
+    /// Change this to any other FollowUpModelCandidates entry to try a different one.
+    /// </summary>
+    public const string FAST_MODEL = FollowUpModelCandidates.Gpt4oMini;
+
     // Instructions instruction;
 
     OpenAIClient api;
@@ -151,13 +178,13 @@ public class OpenAIBasics //: MonoBehaviour
     /// wrong-guess reactions, and hint requests must all stay aware of prior context instead of
     /// each being a stateless one-shot prompt.
     /// </summary>
-    public async Task<string> ContinueChatAsync(List<Message> messages)
+    public async Task<string> ContinueChatAsync(List<Message> messages, string model = null)
     {
         Debug.Assert(api.ChatEndpoint != null);
         Debug.Assert(messages != null && messages.Count > 0);
 
         // gpt-5-mini only supports the default temperature (1) — passing any other value 400s.
-        var chatRequest = new ChatRequest(messages, GPT_5_MINI);
+        var chatRequest = new ChatRequest(messages, model ?? GPT_5_MINI);
         var response = await api.ChatEndpoint.GetCompletionAsync(chatRequest);
 
         Debug.Assert(response != null);

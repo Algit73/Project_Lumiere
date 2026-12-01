@@ -2,6 +2,35 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>Broad age bracket for a character — drives both AI prompt tone and voice selection.</summary>
+public enum CharacterAgeRange
+{
+    Child,
+    Teen,
+    Adult,
+    Senior
+}
+
+/// <summary>Voice/pronoun gender for a character — drives voice selection (§2 of the character
+/// metadata work). Unspecified falls back to a neutral default voice.</summary>
+public enum CharacterGender
+{
+    Unspecified,
+    Male,
+    Female
+}
+
+/// <summary>What kind of creature this character is. Covers the common cases directly;
+/// <see cref="CharacterProfile.creatureDetail"/> holds specifics for <see cref="OtherAnimal"/>
+/// (e.g. "rabbit", "parrot") since this isn't meant to be an exhaustive species list.</summary>
+public enum CreatureType
+{
+    Human,
+    Cat,
+    Dog,
+    OtherAnimal
+}
+
 /// <summary>
 /// Data for a single NPC character in the Lumiere system.
 ///
@@ -17,6 +46,20 @@ public class CharacterProfile
     [Tooltip("Display name used in AI prompts and the speech bubble header (e.g. 'Layla').")]
     public string displayName;
 
+    [Header("Identity (drives AI prompt tone and voice selection)")]
+    [Tooltip("Broad age bracket (e.g. a grandparent vs. a young child) — shapes both how the AI " +
+             "writes this character and which TTS voice is picked for it.")]
+    public CharacterAgeRange ageRange = CharacterAgeRange.Adult;
+
+    public CharacterGender gender = CharacterGender.Unspecified;
+
+    [Tooltip("What kind of creature this is. Pick OtherAnimal and fill in creatureDetail for " +
+             "anything not directly listed (e.g. 'rabbit').")]
+    public CreatureType creatureType = CreatureType.Human;
+
+    [Tooltip("Only used when creatureType is OtherAnimal — free text, e.g. 'rabbit', 'parrot'.")]
+    public string creatureDetail;
+
     [Tooltip("Brief bio sent to the AI as personality context " +
              "(e.g. 'A friendly baker who loves teaching new recipes').")]
     [TextArea(2, 4)]
@@ -26,6 +69,13 @@ public class CharacterProfile
              "and stored here so future sessions can build on it. Leave blank initially.")]
     [TextArea(2, 4)]
     public string lastUpdate;
+
+    /// <summary>Human-readable creature label for prompts/logging — e.g. "Dog" or "rabbit" (from
+    /// creatureDetail) rather than the generic "OtherAnimal" enum name.</summary>
+    public string CreatureLabel =>
+        creatureType == CreatureType.OtherAnimal && !string.IsNullOrWhiteSpace(creatureDetail)
+            ? creatureDetail
+            : creatureType.ToString();
 }
 
 /// <summary>

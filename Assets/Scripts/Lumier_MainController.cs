@@ -26,6 +26,13 @@ public class Lumier_MainController : MonoBehaviour
     [Tooltip("Shows background Find-Object prep progress until the session pool is fully stocked. Auto-added if missing.")]
     [SerializeField] private FindObjectPoolIndicatorUI poolIndicator;
 
+    [Header("General Settings")]
+    [Tooltip("The scene's existing gear-icon Settings button (previously wired to UIManager.BackToMenu()). " +
+             "Its onClick is rebound at runtime to open the general display-settings panel instead.")]
+    [SerializeField] private Button settingsButton;
+    private AccessibilitySettingsUI accessibilitySettingsUI;
+    private FindObjectDifficultyUI  findObjectDifficultyUI;
+
     [Tooltip("3D scene to load when a task begins. Must be added to Build Settings.")]
     [SerializeField] private string dialogueSceneName = "Farm";
 
@@ -48,6 +55,25 @@ public class Lumier_MainController : MonoBehaviour
 
         if (poolIndicator == null)
             poolIndicator = GetComponent<FindObjectPoolIndicatorUI>() ?? gameObject.AddComponent<FindObjectPoolIndicatorUI>();
+
+        // Each gets its own dedicated child GameObject (not added directly onto this one) —
+        // every one of these auto-builds a full ScreenSpaceOverlay Canvas + CanvasScaler +
+        // GraphicRaycaster, and stacking several of those on a single shared GameObject is
+        // fragile (ambiguous sort/raycast order between same-GameObject canvases).
+        if (accessibilitySettingsUI == null)
+        {
+            GameObject accessGO = new GameObject("AccessibilitySettingsUI");
+            accessGO.transform.SetParent(transform, false);
+            accessibilitySettingsUI = accessGO.AddComponent<AccessibilitySettingsUI>();
+            accessibilitySettingsUI.SettingsButtonOverride = settingsButton;
+        }
+
+        if (findObjectDifficultyUI == null)
+        {
+            GameObject diffGO = new GameObject("FindObjectDifficultyUI");
+            diffGO.transform.SetParent(transform, false);
+            findObjectDifficultyUI = diffGO.AddComponent<FindObjectDifficultyUI>();
+        }
 
         if (hud_selected_objects == null)
         {
@@ -111,29 +137,21 @@ public class Lumier_MainController : MonoBehaviour
                 break;
 
             case TaskType.Name:
-                if (lumiere_word != null)
-                    lumiere_word.GetComponent<Word_Exercise>()?.on_lumiere_word_clicked();
+                // Word Naming replaces the old Word_Exercise (left in the project, no longer wired).
+                StartFocusSceneTask(TaskType.Name);
                 break;
 
             case TaskType.Find:
-                // Save the AR anchor pose (if an anchor controller exists) and switch to the 3D scene.
-                // FindObjectTask.Start() in the 3D scene will auto-call Begin().
-                Pose anchorPose = default;
-                bool hasAnchor  = false;
-                var anchor = FindFirstObjectByType<ARSceneAnchorController>();
-                if (anchor != null)
+                // Gate behind the difficulty picker instead of starting the game immediately —
+                // the scene transition (or Begin(), in the no-transition-manager fallback) only
+                // happens once a level is actually chosen; closing the panel without choosing one
+                // just cancels, same as closing any other menu.
+                findObjectDifficultyUI.OnDifficultyChosen = () =>
                 {
-                    anchorPose = new Pose(anchor.transform.position, anchor.transform.rotation);
-                    hasAnchor  = true;
-                }
-
-                if (SceneTransitionManager.Instance != null)
-                    SceneTransitionManager.Instance.GoTo(
-                        dialogueSceneName, TaskType.Find,
-                        UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
-                        anchorPose, hasAnchor);
-                else
-                    findObjectTask?.Begin(); // fallback: no transition manager (editor testing)
+                    findObjectDifficultyUI.Close();
+                    StartFindObjectGame();
+                };
+                findObjectDifficultyUI.Open();
                 break;
 
             case TaskType.Manipulate:
@@ -142,6 +160,35 @@ public class Lumier_MainController : MonoBehaviour
                 Debug.Log($"[Lumier_MainController] Task type '{type}' selected — handler not yet implemented.");
                 break;
         }
+    }
+
+    /// <summary>Actually starts the Find Object task — called once a difficulty has been chosen
+    /// in <see cref="findObjectDifficultyUI"/>, not directly from task-menu selection anymore.</summary>
+    private void StartFindObjectGame() => StartFocusSceneTask(TaskType.Find);
+
+    private void StartFocusSceneTask(TaskType task)
+    {
+        // Save the AR anchor pose (if an anchor controller exists) and switch to the 3D scene.
+        // The task's component in the Focus Scene (FindObjectTask, or WordNamingTask via
+        // WordNamingBootstrap) consumes the pending task and auto-calls Begin().
+        Pose anchorPose = default;
+        bool hasAnchor  = false;
+        var anchor = FindFirstObjectByType<ARSceneAnchorController>();
+        if (anchor != null)
+        {
+            anchorPose = new Pose(anchor.transform.position, anchor.transform.rotation);
+            hasAnchor  = true;
+        }
+
+        if (SceneTransitionManager.Instance != null)
+            SceneTransitionManager.Instance.GoTo(
+                dialogueSceneName, task,
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
+                anchorPose, hasAnchor);
+        else if (task == TaskType.Find)
+            findObjectTask?.Begin(); // fallback: no transition manager (editor testing)
+        else
+            Debug.LogWarning($"[Lumier_MainController] {task} needs a SceneTransitionManager to reach the Focus Scene.");
     }
 
     private void hide_lumiere_menu()

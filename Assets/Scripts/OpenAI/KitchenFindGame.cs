@@ -12,8 +12,8 @@ public class KitchenFindGame
 
     /// <summary>
     /// Parsed result from any OpenAI turn in the Find-Object conversation.
-    /// Maps to the JSON shape the model returns: { "lines": [...], "character_last_update": "..." }.
-    /// CharacterLastUpdate is only populated by the initial story turn.
+    /// Maps to the JSON shape the model returns: { "lines": [...], "character_last_update": "...", "keywords": [...] }.
+    /// CharacterLastUpdate/Keywords are only populated by the initial story turn.
     /// </summary>
     public class ClueLinesResponse
     {
@@ -22,6 +22,13 @@ public class KitchenFindGame
 
         [JsonProperty("character_last_update")]
         public string CharacterLastUpdate { get; set; }
+
+        /// <summary>Short keywords capturing what matters most about the story (the character's
+        /// reason, the item's traits, the setting — never the item's name). Shown at the bottom of
+        /// SpeechBubbleUI once guessing starts (EnterGuessingPhase) as a quick reminder while the
+        /// player searches, without needing to re-read the whole story.</summary>
+        [JsonProperty("keywords")]
+        public List<string> Keywords { get; set; }
     }
 
     // ── Data types ────────────────────────────────────────────────────────────
@@ -282,6 +289,19 @@ public class KitchenFindGame
     }
 
     /// <summary>
+    /// Short identity descriptor fed into the prompt (e.g. "Senior Female Human", "Child Dog") so
+    /// the AI's writing (and, separately, the TTS voice picked for this character) actually
+    /// reflects who they are instead of defaulting to a generic persona every time.
+    /// </summary>
+    private static string DescribeCharacterIdentity(CharacterProfile character)
+    {
+        if (character == null) return "Adult Human";
+
+        string gender = character.gender == CharacterGender.Unspecified ? "" : character.gender + " ";
+        return $"{character.ageRange} {gender}{character.CreatureLabel}";
+    }
+
+    /// <summary>
     /// Builds the initial system message that seeds the Find-Object conversation.
     /// Only facts we already know are provided — the AI itself invents the character's
     /// reason for wanting the item as part of the story; we never send a "reason" field.
@@ -293,37 +313,42 @@ public class KitchenFindGame
     public List<Message> BuildInitialMessages(KitchenGameItem item, CharacterProfile character = null, string itemDescription = null)
     {
         string charName       = !string.IsNullOrEmpty(character?.displayName) ? character.displayName : "Lumiere";
+        string charIdentity   = DescribeCharacterIdentity(character);
         string charBio        = !string.IsNullOrEmpty(character?.bio)         ? character.bio         : "A friendly resident of the house";
         string charLastUpdate = !string.IsNullOrEmpty(character?.lastUpdate)  ? character.lastUpdate  : "(no previous update)";
         string itemDesc       = !string.IsNullOrEmpty(itemDescription) ? itemDescription : "(no extra description available)";
+        FindObjectDifficultySettings difficulty = FindObjectDifficultyManager.CurrentSettings;
 
         string prompt =
-$@"You are running a ""Find the Object"" game set inside a house, for a player with aphasia (a language-learning /
-speech-therapy exercise). A character who lives in the house needs to find a specific kitchen item and asks the
-player to help locate it. The player can see the kitchen and will tap the object they believe is correct.
+$@"Role-play as {charName} ({charIdentity}), talking directly to a player with aphasia (a language-learning /
+speech-therapy game). Speak in FIRST PERSON the whole time — ""I need..."", ""I was just..."" — never say
+""{charName}"" or refer to yourself in third person.
 
-Character: {charName}
-Character description: {charBio}
-Character's last known situation: {charLastUpdate}
+You secretly need help finding one item (NEVER say its name): {item.DisplayName}
+Location: {DescribeLocation(item.Location)}. Nearby: {DescribeNeighbors(item)}.
+Extra detail: {itemDesc}
+Your character: {charBio}
+Your last situation: {charLastUpdate}
 
-The item the character is secretly looking for (NEVER say this name to the player): {item.DisplayName}
-Where it is: {DescribeLocation(item.Location)}
-Other items nearby (same row): {DescribeNeighbors(item)}
-What it looks like / extra detail: {itemDesc}
+Write it as a short story, split into up to {difficulty.maxStoryLines} separate short lines (1 sentence each,
+first person, simple and easy to read one at a time on screen):
+- Start with WHY you need it right now (invent something plausible and different each time — cooking, a
+  memory, a craft — don't repeat yourself across sessions).
+- Describe what the item looks/feels like or is used for, without ever naming it.
+- {difficulty.vocabularyGuidance}
+- You may hint vaguely at where it might be, but don't give the exact spot away immediately — leave the
+  player something to do.
+- End with a direct, inviting question asking the player to go find it.
 
-Your job:
-1. Invent a SHORT, creative, varied reason {charName} needs this item right now (cooking, cleaning, a memory, a
-   craft, anything plausible for a house). Do not reuse the same reason every time — be inventive.
-2. Tell this as a short story broken into SEPARATE SHORT LINES (each 1-2 sentences, simple language, easy to
-   read on screen one at a time). Across the lines, describe the item's appearance, color, texture, or use —
-   WITHOUT ever stating its name directly. You may vaguely hint at where it might be, but do not blatantly give
-   the exact position away in the very first lines — leave some challenge for the player.
-3. End the final line with an inviting question, e.g. asking the player to go find it.
-4. Also write ONE sentence updating {charName}'s current situation/narrative for next time (not shown to the
-   player — internal continuity only).
+Also write ONE short sentence updating your own situation for next time (internal only, never shown to the
+player).
+
+Also provide 3-5 short keywords (1-3 words each) capturing what matters most about the story so far — your
+reason for needing the item, its traits, the setting — so the player can glance at them later as a reminder
+while searching. NEVER include the item's name or any word that would give away what it is.
 
 Respond ONLY with this JSON — no extra commentary, no markdown fences:
-{{""lines"":[""<line 1>"",""<line 2>"",""...""],""character_last_update"":""<situation update>""}}";
+{{""lines"":[""<line 1>"",""<line 2>"",""...""],""character_last_update"":""<situation update>"",""keywords"":[""<keyword 1>"",""...""]}}";
 
         return new List<Message> { new Message(Role.System, prompt) };
     }
@@ -345,7 +370,10 @@ Respond ONLY with this JSON — no extra commentary, no markdown fences:
 
         string prompt =
 $@"The player just tapped ""{wrongName}"" located at {wrongLocDesc}, which is NOT the item we are looking for.
-Stay fully in character and continue the same conversation. Gently and kindly let the player know that is not it
+Stay in first person, continuing the same conversation (never refer to yourself by name or in third person).
+A short spoken reaction (e.g. ""hmm"", ""nice try"", ""we are not far"") has ALREADY just been played to the
+player, so do NOT open with any reaction, acknowledgement or filler — go straight to the new information.
+Gently and kindly let the player know that is not it
 (never sound frustrated or judgmental — people with aphasia need patience and encouragement). Use what you know
 about where ""{wrongName}"" is relative to the real target ({DescribeLocation(targetItem.Location)}, near:
 {DescribeNeighbors(targetItem)}) to give a soft spatial nudge (e.g. ""closer to..."", ""a bit further from...""),
@@ -372,7 +400,8 @@ Respond ONLY with this JSON — no extra commentary, no markdown fences:
         string prompt =
 $@"The player is stuck and asked for more help finding the item. {escalation}
 Remember: exact location is {DescribeLocation(targetItem.Location)}, nearby items: {DescribeNeighbors(targetItem)}.
-Stay in character, be warm and encouraging, still never say the item's name directly. Keep it to 1-2 short lines.
+Stay in first person (never your own name/third person), warm and encouraging, still never say the item's
+name directly. Keep it to 1-2 short lines.
 
 Respond ONLY with this JSON — no extra commentary, no markdown fences:
 {{""lines"":[""<line 1>"",""...""]}}";
@@ -388,9 +417,11 @@ Respond ONLY with this JSON — no extra commentary, no markdown fences:
     {
         string prompt =
 $@"The player has tried several times and is still stuck. You've just made {targetItem.DisplayName} glow/light up
-in the scene so it's visually easier to spot. Stay in character, warm and encouraging — tell the player it's
-now glowing and to look around for the glow and give it one more try. Still don't say the item's name. Keep it
-to 1-2 short lines.
+in the scene so it's visually easier to spot. A short spoken reaction (e.g. ""let's see"", ""let me help"") has
+ALREADY just been played, so do NOT open with any reaction or filler — go straight to the new information.
+Stay in first person (never your own name/third person), warm
+and encouraging — tell the player it's now glowing and to look around for the glow and give it one more try.
+Still don't say the item's name. Keep it to 1-2 short lines.
 
 Respond ONLY with this JSON — no extra commentary, no markdown fences:
 {{""lines"":[""<line 1>"",""...""]}}";
@@ -406,9 +437,9 @@ Respond ONLY with this JSON — no extra commentary, no markdown fences:
     {
         string prompt =
 $@"The player still couldn't find {targetItem.DisplayName} even with the glow. You're now showing it to them
-directly. Stay in character, warm and reassuring (never make them feel bad about needing help) — let them know
-you've shown it to them and invite them to tap it to finish. You may say the item's name now. Keep it to 1-2
-short lines.
+directly. Stay in first person (never your own name/third person), warm and reassuring (never make them feel
+bad about needing help) — let them know you've shown it to them and invite them to tap it to finish. You may
+say the item's name now. Keep it to 1-2 short lines.
 
 Respond ONLY with this JSON — no extra commentary, no markdown fences:
 {{""lines"":[""<line 1>"",""...""]}}";
@@ -420,8 +451,9 @@ Respond ONLY with this JSON — no extra commentary, no markdown fences:
     public Message BuildSuccessMessage(KitchenGameItem targetItem)
     {
         string prompt =
-$@"The player just correctly found and tapped the item ({targetItem.DisplayName})! Stay in character and react with
-short, warm, genuine excitement/gratitude (1-2 short lines). You may now say the item's name since the game is over.
+$@"The player just correctly found and tapped the item ({targetItem.DisplayName})! Stay in first person (never
+your own name/third person) and react with short, warm, genuine excitement/gratitude (1-2 short lines). You
+may now say the item's name since the game is over.
 
 Respond ONLY with this JSON — no extra commentary, no markdown fences:
 {{""lines"":[""<line 1>"",""...""]}}";
@@ -465,11 +497,16 @@ Respond ONLY with this JSON — no extra commentary, no markdown fences:
         return result;
     }
 
-    /// <summary>Sends the given conversation to OpenAI and returns the raw response string.</summary>
-    public async Task<string> SendAsync(List<Message> conversation)
+    /// <summary>
+    /// Sends the given conversation to OpenAI and returns the raw response string.
+    /// </summary>
+    /// <param name="useFastModel">True for low-stakes follow-up turns (wrong-guess/hint/success —
+    /// see FindObjectTask.RunFollowupAsync) where latency matters more than quality. False (default)
+    /// for the main story turn, which sets up the whole session and is worth the better model.</param>
+    public async Task<string> SendAsync(List<Message> conversation, bool useFastModel = false)
     {
         var openAI = new OpenAIBasics();
-        return await openAI.ContinueChatAsync(conversation);
+        return await openAI.ContinueChatAsync(conversation, useFastModel ? OpenAIBasics.FAST_MODEL : null);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

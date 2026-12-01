@@ -68,9 +68,11 @@ public class OpenAITTSManager : MonoBehaviour
         ttsCts = null;
     }
 
-    public void Speak(string text)
+    /// <param name="voiceOverride">Per-call voice (see <see cref="CharacterVoiceMap"/>) — falls back to the Inspector-configured default <see cref="voice"/> when null.</param>
+    /// <param name="pitch">Applied to the AudioSource at playback (not baked into the synthesized audio) — used to give non-human characters an animal-ish voice.</param>
+    public void Speak(string text, Voice voiceOverride = null, float pitch = 1f)
     {
-        _ = SpeakAsync(text);
+        _ = SpeakAsync(text, voiceOverride, pitch);
     }
 
     /// <summary>
@@ -90,7 +92,8 @@ public class OpenAITTSManager : MonoBehaviour
     /// (see <see cref="FindObjectSessionPool"/>). Returns the decoded clip plus the
     /// SDK's on-disk cache path (mp3) so the caller can copy it into persistent storage.
     /// </summary>
-    public async Task<(AudioClip clip, string cachePath)> SynthesizeAsync(string text)
+    /// <param name="voiceOverride">Per-call voice (see <see cref="CharacterVoiceMap"/>) — falls back to the Inspector-configured default <see cref="voice"/> when null. Baked into the synthesized audio, unlike pitch.</param>
+    public async Task<(AudioClip clip, string cachePath)> SynthesizeAsync(string text, Voice voiceOverride = null)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -101,7 +104,8 @@ public class OpenAITTSManager : MonoBehaviour
         try
         {
             var model = useHighDefinitionModel ? Model.TTS_1HD : Model.TTS_1;
-            var request = new SpeechRequest(text, model, voice, responseFormat, speed);
+            var request = new SpeechRequest(text, model: model, voice: voiceOverride ?? (Voice)voice,
+                responseFormat: responseFormat, speed: speed);
             using var speechClip = await client.AudioEndpoint.GetSpeechAsync(request);
             return (speechClip?.AudioClip, speechClip?.CachePath);
         }
@@ -113,14 +117,16 @@ public class OpenAITTSManager : MonoBehaviour
     }
 
     /// <summary>Plays a previously synthesized clip (e.g. from <see cref="SynthesizeAsync"/>) through this manager's AudioSource.</summary>
-    public void PlayClip(AudioClip clip)
+    /// <param name="pitch">Applied at playback — see <see cref="Speak"/>.</param>
+    public void PlayClip(AudioClip clip, float pitch = 1f)
     {
         if (clip == null || audioSource == null) return;
+        audioSource.pitch = pitch;
         audioSource.clip = clip;
         audioSource.Play();
     }
 
-    public async Task SpeakAsync(string text)
+    public async Task SpeakAsync(string text, Voice voiceOverride = null, float pitch = 1f)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -138,7 +144,8 @@ public class OpenAITTSManager : MonoBehaviour
             ttsCts = new CancellationTokenSource();
 
             var model = useHighDefinitionModel ? Model.TTS_1HD : Model.TTS_1;
-            var request = new SpeechRequest(text, model, voice, responseFormat, speed);
+            var request = new SpeechRequest(text, model: model, voice: voiceOverride ?? (Voice)voice,
+                responseFormat: responseFormat, speed: speed);
 
             using var speechClip = await client.AudioEndpoint.GetSpeechAsync(request, cancellationToken: ttsCts.Token);
             var clip = speechClip?.AudioClip;
@@ -149,6 +156,7 @@ public class OpenAITTSManager : MonoBehaviour
                 return;
             }
 
+            audioSource.pitch = pitch;
             audioSource.clip = clip;
             audioSource.Play();
         }

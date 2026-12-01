@@ -1,0 +1,388 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f88c1080d2614741b0698830f6cb7a8, type: 3}
+  m_Name: FillerPhraseBank
+  m_EditorClassIdentifier: 
+  wrongGuessPhrases:
+    part1:
+    - text: Hmmmm
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 15aebfbe6f47bed4cb65ca9a71e36b07, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 8ef1df0e9c3800c46b79633ef3105590, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: bd2483a8dba4b814597f7ab0cfb4012e, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 6a99be68ca31b14459efb77606799005, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 3aa5f98627a823944aae5eb10fdf6cee, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: ba6df52937612544a93573dfba0b6e2c, type: 3}
+    - text: Oooh
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 792c45da1fe855642bcf40cca8af920f, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 4128c0dfcb8a42147acb66d7a5fe6b12, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 1e03dc9bef473354d98042f7624d6bf0, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: b0d1ec53d2516fc47a918598b9f97364, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 621fb9b8e5ecca540b5573a59f6d10d0, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: ec310561ba0473940b2d5e2565179a6d, type: 3}
+    - text: Ahaaaa
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 4e5b0e4d4477fce4aa39fb001cfa204f, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: c9bf51f1ec8d1994fbf98e5ae8a45962, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 23f27acb04ec993439d9f7c5eb3e4914, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: e13dc9756c4ef9e4a9e4c2bad14a08a4, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: da2f694bba892e74f91a8e8b36f35385, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 6e84c649db1b231488311e9cd828491d, type: 3}
+    - text: Let's see
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 9687d392aadc24042b5f1cfd149206a5, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: f2a7eb5ed2a859540aa42f50d19061e4, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 36f3408ad4922d64ead165a2d1989c6a, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 73ee66d32a44bc2468eb81f2561c2a1e, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 375b697ce68c7024288fc11bf95b31a7, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 8a67bddb9ea9c9b449d9441a6757b8ed, type: 3}
+    - text: OK
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: d0a553eb3857e724fbd5ba835a7b945b, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 577b11ccca19bd34ea727cd7eac65387, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 6d33c52bd839e2f49a0c0eb331679f8f, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 515dafcf4a0a316479d38e12c84bd3fd, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: b0aa8a8958ccc7b42a64fe908eb39778, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: a363fbb8a8fa2434c947140bc9c4f433, type: 3}
+    part2:
+    - text: I see
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: ae59b8826328b5040b7e1e3e218325cd, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 9b85289cfd54314448fe58ae1a880764, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 78cb0f65fdfe7a44fa07f1758506c3c2, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 93981276adc46184d8460b0b5496b856, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: d10f68cd19700864a88eec0ca3b89ec2, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 8142cd5690704f44c9ea28312ab3e22b, type: 3}
+    - text: Nice try
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: cbacf1e35ff4f5b4bb60203354709524, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 0a60b93c4ecf18e47875f9bf449012a7, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: f1e2a2e7d355b0d4495bf5e163b35802, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 9b3093505b0fea3499d707476981b661, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 9e8662abf3f0ee24b9c298d232fcdad5, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: a40ca46d9a2a0c24b9cdef61db15fe7a, type: 3}
+    - text: Interesting
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: cfc52a63caf9b1b44bf90802b2bab140, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: f392f389b6dac7e45b009de077b661a1, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: cfb9997f6e2cf3842aede14e6eae38db, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 3adadd5d95bb8ca4fb725aa0a2f6af75, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: a8a4e32845d9a7042a1d476e67cdc1bd, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: e189d157012c71b448303cc118714230, type: 3}
+    - text: Nice shot
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 6413254b897446b4c83c1eb252fe8d49, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 511b26ddab2ff454091fd5f3fc1f20d7, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 89cd8e9f892098447a27b863dca23c8d, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 2904446127b35e54fa7927abc84efa68, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: ee398e2c1a79b4441a861e509316137c, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: b1c225d6c3ae416499d07d70d686f178, type: 3}
+    part3:
+    - text: We're not far
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 769d2d0df7a5aee478099e3f022430c5, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 1f7c7700f6f87d745bada194209a4d5e, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: c77dd15a577632d45a6d79d02d47b9b5, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 2e2fb0c73b7a97a4984e8328b2a47719, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 36d6f0f723aceda43b57212dbce1227c, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: faedfd89171702f4a8c65bc483da85cb, type: 3}
+    - text: It's still not there
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: de5b549fc5e92cc40b575b0b8da82d74, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: e96d5e94379e8ad4a99daa4a42241656, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 259a424c4dd9bbd4f9181d5526d0b535, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 65c5d886a2a8a4546a4a9b2ad13f53d5, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: bd52f4e19a150924fbc58763f91e9b24, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 564f60f8fd9445a4188c633e35f2a7e8, type: 3}
+    part4:
+    - text: Let's think again
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 647d44d931dbb5841a9139931648a122, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 1a56af91eec40914ea4af073d990c206, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: aee8c862f9e6d5f44bc6c66e000d471a, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 315fe16d291445e4e8a4b27db331e573, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 2b54e11fd7613db4b92a40eef5193333, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 9b3fac79920130d45b2b2f7ecdc5971e, type: 3}
+    - text: Let's try again
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 55bb762218d38ea418f49342c43f00d6, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 292dec279ba16944bb250f7196d39705, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: f2d781c6455324046b61e9537502b0a0, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 4d8b95220d452da4b9b1d073e6b5d6a0, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: cd08411f39bdcac409b20555dbae36be, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: c3bedda374f87284197d04aaf417fc5e, type: 3}
+    - text: Let me explain it again
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: c7ef6f66a0ab4ef4198c568fe7380cb4, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 8d25aaa18dfc2304a8d5a01ba9a14723, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: b9235f6a433c9c24da8d1ddb9434f940, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 847a1cc3a66cc7c4bb35a7e70f9fd7f2, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 1464d33b4587c8b4889ffa2cc34a7602, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: b10abe6fabf886041ba6e9e1ba4f9366, type: 3}
+  hintPhrases:
+    part1:
+    - text: Sure
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: a84fada766bce1b42a657d6b1256a1d1, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: d46105a3d557c2247b8cfc46db29d837, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 05d434b80444259498b0d316d773983b, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 5c9504b8903d7f24f89d21d4f3dea8b4, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: b123c630aa877a74e97426c657c91b8a, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: d162449019bd07a44aab9c9071771bff, type: 3}
+    - text: OK
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 49d2a2569c3568d40b68a3f263a178aa, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 0b805864ddc6b3e46a9c6317f21954d5, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 905923c56607e5340812f46cf445cfdd, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: b9afd05bb9842104fbe75b21ae77ac9d, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 74e58067b45264c49adeb859e385c5fe, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: a038f046ff8c0054999ee408d31ced36, type: 3}
+    - text: No problem
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 0ed3981a5f489234c9fd806c90d9e836, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: e9245d0eb28246a43b61870c5240b0cc, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 9292e1f8f4d2d24479d293f6335bf253, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: d451b5c7cb0dbfd4683899b80933a550, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 50dbc2c72f3f0fd47a908193956891b9, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 3deed701d3c5bcc4ba0fe3c9f3041f88, type: 3}
+    - text: Alright
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: cc2708e47db110841991becdb973a21b, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 2085b37aa400d1e42b9547366d42d032, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: a62af294498ef0a4bb37797b06e42434, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 2bee35895f9454549a2777745900ee68, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 68b3a79193e3b1345873b1ce767f8698, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: c94584d6b609f474aa36cf599e4018fc, type: 3}
+    part2:
+    - text: Let's help
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 04c7094f2d8609f4b95d7249c3b373fd, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 81bd8c16b7cbdfc48ab367f2ff7ca881, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: c095e158e62e0774e9e02d6df980b608, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: c1d32dbebc93d8e41a78c0ac0f6e1f92, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: ff572051f3d1d864ab19f7020564b5b2, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 341af64e377c24d498201477dde37e28, type: 3}
+    - text: I'll give you a hint
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: b6f21f0a8d6c8754aaf6160e07869db5, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: aa518b4e3124f3647877fda0e2e6ae20, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: b4e8895b4c5955a41af6317df6739eb1, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: cb05018e0cc174c44b60bc3751e80e7f, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 54a62486370fcca408774307606a4086, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 100da7e54e0a02a4781b332d53d54950, type: 3}
+    - text: Here's something
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 2dce3d35acc7901429d06c01b3607cc2, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 5aafc78de763af347aa258763ae3ecec, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 2c984f4bb0d643c43a45cb80548695f4, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: b484304b6f3c03c4ca1cfa9cb90e2591, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 1a3e898bc76447b48981e622f6527120, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 25ad20c61f98acd43bc1e780bcb8ec2b, type: 3}
+    part3:
+    - text: Let's narrow it down
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 0b53726b6a68e1447be5536c4cdd408f, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 43c3c1249156eab4fad91c8e7d18d219, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 86068794df185f54bb58a8296d582837, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: a2a65b2c65563de42a6dd7a4885cfbd9, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 98faaf7911d37cf4cb30cb1a296c7869, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 4f03276bd79aaa5418ae4df3de9bf826, type: 3}
+    - text: Let's take a closer look
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 2e8c03974ab68c14aae1343c3376ae0c, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 796e241e169854a4895a110dc25e5554, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 76d7a9b9a6a19024896498cc91af95c8, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 8c6aab5de12ed3c4b8ec9a6c1f31e15f, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: ab1125e5d61781445a7c589334d8d10c, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 258e2efb2f9939c45a111cef06ee2935, type: 3}
+    part4:
+    - text: Here's a clue
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 3da3511858695a646a6bf256b0665218, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: 4c182d6f6204a0b4287b445648446da2, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: f0068f54549d2bc47afb51c42545e9e6, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: e5e2e88f610b89343aa55ffc7ed39a86, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: 433ca1a9e6154d84da346b655eb86da8, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: fd39b5f3b5fa8024e85bb657ad958edb, type: 3}
+    - text: Let me point you closer
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: 72d302941a2d04c4db9008f351745ba4, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: dc69747457890d243bb8b39c6cb8aa1f, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 13f8b000d5fa3e8408809dfee3d471a2, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 7b077f9423e5aae4cb686a0dd807ca85, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: d2527747d5243d143a1257eddeb30ab0, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 2a37f8e609883da42940f9efa3fd2af7, type: 3}
+    - text: Let's figure it out together
+      voiceClips:
+      - voiceId: alloy
+        clip: {fileID: 8300000, guid: fee962658d0e3e346b962534396e5deb, type: 3}
+      - voiceId: echo
+        clip: {fileID: 8300000, guid: e1f429cbca7d6f443aaa700c9200ee75, type: 3}
+      - voiceId: fable
+        clip: {fileID: 8300000, guid: 28e3ce5eea2a0d248bf79b5e53eb037f, type: 3}
+      - voiceId: onyx
+        clip: {fileID: 8300000, guid: 54af50ba8230dd44dbc505dbb30cba9d, type: 3}
+      - voiceId: nova
+        clip: {fileID: 8300000, guid: b0185f6ca4d3760458c4955228228e0c, type: 3}
+      - voiceId: shimmer
+        clip: {fileID: 8300000, guid: 46f4ea068820be843a1d70e14c9b1dce, type: 3}

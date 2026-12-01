@@ -366,7 +366,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 009daac89c780c644909bd02c08de9b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  characterID: 
+  characterID: 013
   eligibleTaskTypes: 00000000
   minDifficulty: 1
   maxDifficulty: 3
@@ -425,7 +425,7 @@ MonoBehaviour:
   dialogueData: {fileID: 0}
   characterRegistry: {fileID: 11400000, guid: 840cd376a3b26c347914bb477a753755, type: 2}
   fillerBank: {fileID: 11400000, guid: 4085a86c06de5bb41aa0295654c2a926, type: 2}
-  wrongAttemptsForHint: 3
+  fillerPhraseBank: {fileID: 11400000, guid: 7b402fc823e97cd4199236a0526ab9b2, type: 2}
   screenFillFraction: 0.5
   bubbleScreenFraction: 0.26
   humanoidRatioThreshold: 1
@@ -434,8 +434,15 @@ MonoBehaviour:
   bubbleAboveHead: 0.25
   framingVerticalBias: 0
   speechBubblePrefab: {fileID: 0}
-  facePiPDistance: 0.6
+  hudSelectedObjectsRef: {fileID: 0}
   facePiPFieldOfView: 25
+  facePiPHeadHeightFraction: 0.2
+  facePiPScreenFillFraction: 0.75
+  facePiPVerticalOffset: 0.08
+  facePiPMinDistance: 0.08
+  facePiPMaxDistance: 3
+  npcStagingPoint: {fileID: 0}
+  lumiereButtonRef: {fileID: 0}
 --- !u!1 &799618783 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 7739899813253568581, guid: dcba0f85700294e48b3336199f4d55a1, type: 3}
@@ -458,7 +465,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 009daac89c780c644909bd02c08de9b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  characterID: 
+  characterID: 012
   eligibleTaskTypes: 00000000
   minDifficulty: 1
   maxDifficulty: 3
@@ -820,7 +827,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 009daac89c780c644909bd02c08de9b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  characterID: 
+  characterID: 011
   eligibleTaskTypes: 00000000
   minDifficulty: 1
   maxDifficulty: 3
@@ -972,7 +979,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 009daac89c780c644909bd02c08de9b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  characterID: 
+  characterID: 014
   eligibleTaskTypes: 00000000
   minDifficulty: 1
   maxDifficulty: 3
@@ -1077,6 +1084,17 @@ Transform:
   m_Children: []
   m_Father: {fileID: 295438440}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1665000066 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1201465983328902488, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+  m_PrefabInstance: {fileID: 413956346631097927}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!21 &1907469260
 Material:
   serializedVersion: 8
@@ -1313,11 +1331,19 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 669353925354189882, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -2.48
+      objectReference: {fileID: 0}
+    - target: {fileID: 669353925354189882, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_LocalPosition.z
       value: -2.78
       objectReference: {fileID: 0}
     - target: {fileID: 690265590094689511, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_StaticEditorFlags
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1201465983328902488, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.size
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1259974412541856514, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
@@ -1338,7 +1364,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1259974412541856514, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 0
+      value: -676
       objectReference: {fileID: 0}
     - target: {fileID: 1259974412541856514, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -1440,6 +1466,10 @@ PrefabInstance:
       propertyPath: iconPrefab
       value: 
       objectReference: {fileID: 1526579546803146, guid: 3b747616cf7f96245af34542032dae8b, type: 3}
+    - target: {fileID: 2543438340056906003, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: characterID
+      value: 015
+      objectReference: {fileID: 0}
     - target: {fileID: 2896808098829152745, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_LocalPosition.x
       value: 43.68576
@@ -1548,6 +1578,10 @@ PrefabInstance:
       propertyPath: m_StaticEditorFlags
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5203894843765719561, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -2.65
+      objectReference: {fileID: 0}
     - target: {fileID: 5315242438381491968, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 0
@@ -1577,8 +1611,16 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 769209646}
     - target: {fileID: 5965159142914014592, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: settingsButton
+      value: 
+      objectReference: {fileID: 1665000066}
+    - target: {fileID: 5965159142914014592, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: findGameRegistry
       value: 
+      objectReference: {fileID: 11400000, guid: 840cd376a3b26c347914bb477a753755, type: 2}
+    - target: {fileID: 6198356024636591763, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_Name
+      value: Settings Button
       objectReference: {fileID: 0}
     - target: {fileID: 6481751515396611522, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -1632,6 +1674,10 @@ PrefabInstance:
       propertyPath: m_StaticEditorFlags
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8168430541523245007, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 44e89156bdc171c47bec4eeae417edea, type: 2}
     - target: {fileID: 8224032153365580407, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0

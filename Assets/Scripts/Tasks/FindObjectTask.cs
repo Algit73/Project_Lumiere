@@ -54,12 +54,19 @@ public class FindObjectTask : MonoBehaviour
     [SerializeField] private CharacterProfileSO characterRegistry;
 
     [Header("Wrong Guess / Hints")]
-    [Tooltip("Hardcoded filler lines (with pre-recorded audio) played instantly on a wrong tap or hint request, " +
-             "masking the OpenAI round-trip latency.")]
+    [Tooltip("Legacy flat filler-sentence bank — superseded by fillerPhraseBank below. Left here " +
+             "only so an existing assignment doesn't silently break; leave unassigned for new setups.")]
     [SerializeField] private FillerLineBankSO fillerBank;
 
-    [Tooltip("Number of wrong taps before the glowing hint button appears.")]
-    [SerializeField] private int wrongAttemptsForHint = 3;
+    [Tooltip("Stitched 4-part filler phrases (with per-voice pre-recorded audio) played instantly " +
+             "on a wrong tap or hint request, masking the OpenAI round-trip latency — long enough " +
+             "to actually cover it, with a \"Thinking…\" indicator picking up afterward if needed. " +
+             "See FillerPhraseBankSO.")]
+    [SerializeField] private FillerPhraseBankSO fillerPhraseBank;
+
+    // Number of wrong taps before the glowing hint button appears — now driven by
+    // FindObjectDifficultyManager.CurrentSettings.wrongAttemptsForHint (Easy/Medium/Hard) instead
+    // of a fixed Inspector value, so the demo/config panel (roadmap item 6) can change it live.
 
     [Header("Camera Framing")]
     // ── Commented out: new bubble-aware framing (caused floating — now superseded) ──
@@ -131,11 +138,12 @@ public class FindObjectTask : MonoBehaviour
     [Header("Main Scene Button")]
     [Tooltip("The floating \"Lumiere_Button\" that opens the task menu. Hidden for the duration of " +
              "a Find Object session (it has no use while the player is mid-task) and restored when " +
-             "the session ends. Optional — leave unassigned if this scene doesn't have one.")]
+             "the session ends. Difficulty is now chosen BEFORE entering the game — see " +
+             "Lumier_MainController.HandleTaskSelected(), which gates TaskType.Find behind " +
+             "FindObjectDifficultyUI — so this button has no settings-related role during a " +
+             "session anymore. Optional — leave unassigned if this scene doesn't have one.")]
     [SerializeField] private GameObject lumiereButtonRef;
-    // Resolved once (preferring lumiereButtonRef, falling back to GameObject.Find) and cached —
-    // GameObject.Find only searches ACTIVE objects, so re-searching after Begin() hides it would
-    // fail to find it again for FinishSession() to restore it.
+    // Resolved once (preferring lumiereButtonRef, falling back to GameObject.Find) and cached.
     private GameObject _lumiereButton;
 
     [Header("Reveal Answer (after enough wrong tries)")]
@@ -185,9 +193,18 @@ public class FindObjectTask : MonoBehaviour
     // ── Conversation / guessing state ─────────────────────────────────
     private List<Message>           _conversation;
     private string                  _speakerName;
+    // Shown at the bottom of the bubble once guessing starts (EnterGuessingPhase) — see
+    // SpeechBubbleUI.ShowKeywords().
+    private List<string>            _storyKeywords;
     private int                     _wrongAttempts;
     private int                     _hintLevel;
     private bool                    _guessingActive;
+    // True from the moment a tap/hint-button click is accepted until its whole dialogue sequence
+    // (filler + the real follow-up response, played sequentially) finishes — blocks further item
+    // taps in the meantime so rapid re-tapping can't stack up overlapping fillers/responses.
+    // _guessingActive alone doesn't cover this: it only goes false on a CORRECT tap, so repeated
+    // WRONG taps were never blocked by it.
+    private bool                    _processingTap;
     // Separate from _guessingActive: a correct tap stops guessing (StopGuessing()) immediately,
     // but the HUD must stay up until the bubble's success line finishes and FinishSession() tears
     // everything down together — HUD and bubble disappear at the same moment, not HUD first.
@@ -229,13 +246,43 @@ public class FindObjectTask : MonoBehaviour
         StartCoroutine(EnsureDialogueStackParentRetrying());
 
         // If we arrived here via SceneTransitionManager carrying a Find task, begin immediately.
+        // Peek first: another task (e.g. Word Naming) may own the pending task in this same scene.
         if (SceneTransitionManager.Instance != null &&
-            SceneTransitionManager.Instance.ConsumePendingTask(out TaskType task) &&
-            task == TaskType.Find)
+            SceneTransitionManager.Instance.PeekPendingTask(out TaskType task) &&
+            task == TaskType.Find &&
+            SceneTransitionManager.Instance.ConsumePendingTask(out _))
         {
             Begin();
         }
     }
+
+    // ── Shared Focus Scene services (used by WordNamingTask) ───────────────────
+
+    /// <summary>When true, another task owns HUD_Selected_Objects, so this task's self-heal must not hide it.</summary>
+    public bool ExternalTaskOwnsHud { get; set; }
+
+    public CharacterProfileSO CharacterRegistry => characterRegistry;
+    public Transform NpcStagingPoint => npcStagingPoint;
+
+    /// <summary>The scene's HUD_Selected_Objects (card display), resolved and cached; null if absent.</summary>
+    public GameObject HudSelectedObjects
+    {
+        get
+        {
+            EnsureDialogueStackParent();
+            return _hudSelectedObjects;
+        }
+    }
+
+    /// <summary>The shared "DialogueStack" parent (HUD + bubble), built on demand; null if the scene has no HUD.</summary>
+    public Transform GetDialogueStackParent() => EnsureDialogueStackParent();
+
+    /// <summary>Camera pose that frames <paramref name="agent"/> the same way a Find Object session does.</summary>
+    public void ComputeFraming(CharacterAgent agent, out Vector3 camPos, out Quaternion camRot)
+        => ComputeCameraPose(agent.gameObject, out camPos, out camRot, out _);
+
+    public void HideOtherNPCs(CharacterAgent except) => FreezeOtherNPCs(except);
+    public void RestoreHiddenNPCs() => RestoreOtherNPCs();
 
     private IEnumerator EnsureDialogueStackParentRetrying()
     {
@@ -285,6 +332,7 @@ public class FindObjectTask : MonoBehaviour
         _wrongAttempts = 0;
         _hintLevel     = 0;
         _revealArmed   = false;
+        _processingTap = false;
 
         if (_lumiereButton == null)
             _lumiereButton = lumiereButtonRef != null ? lumiereButtonRef : GameObject.Find("Lumiere_Button");
@@ -358,7 +406,20 @@ public class FindObjectTask : MonoBehaviour
             SpawnBubble(_chosenAgent, bubbleAnchorPos);
 
             if (_bubble != null)
-                _bubble.OnExitClicked = FinishSession;
+            {
+                _bubble.OnExitClicked = () => FinishSession();
+                // So the whole session (story, wrong-guess/hint/success follow-ups, fillers) sounds
+                // consistently like this character instead of a fixed default voice — see
+                // CharacterVoiceMap. The pooled story's pre-baked audio was already synthesized with
+                // this same mapping in FindObjectSessionPool, so this doesn't change how that
+                // sounds, just everything spoken live from here on.
+                OpenAI.Voice liveVoice = CharacterVoiceMap.GetVoice(CurrentProfile);
+                float        livePitch = CharacterVoiceMap.GetPitch(CurrentProfile);
+                _bubble.SetVoice(liveVoice, livePitch);
+                Debug.Log($"[FindObjectTask] Live bubble voice for '{CurrentProfile?.displayName ?? "(no profile)"}' " +
+                          $"(age={CurrentProfile?.ageRange}, gender={CurrentProfile?.gender}, " +
+                          $"creature={CurrentProfile?.creatureType}) -> voice '{liveVoice.Id}', pitch {livePitch}");
+            }
 
             // 6b. Start talking animation
             SetTalking(_chosenAgent, true);
@@ -369,6 +430,8 @@ public class FindObjectTask : MonoBehaviour
             _navUI.OnNext       = OnNext;
             _navUI.OnLookAround = OnLookAroundClicked;
             _navUI.OnHint       = OnHintRequested;
+            _navUI.OnPlayAgain  = () => FinishSession(playAgain: true);
+            _navUI.OnDone       = () => FinishSession();
             // _navUI persists across sessions (unlike _bubble, destroyed/recreated each time) — a
             // hint shown and never used in a previous session would otherwise still be showing now.
             _navUI.HideHintButton();
@@ -394,6 +457,7 @@ public class FindObjectTask : MonoBehaviour
         TargetItemKey   = session.Item.Key;
         _conversation   = session.Conversation;
         _speakerName    = session.SpeakerName;
+        _storyKeywords  = session.Keywords;
 
         if (characterRegistry != null && CurrentProfile != null && !string.IsNullOrEmpty(session.CharacterLastUpdate))
             characterRegistry.SetLastUpdate(CurrentProfile.characterID, session.CharacterLastUpdate);
@@ -469,6 +533,13 @@ public class FindObjectTask : MonoBehaviour
         _navUI?.Show(_lineIndex, _lines.Count);
 
         SetupFacePiP(_chosenAgent);
+
+        // Keywords from the AI's initial story response — a quick reminder of what/why while the
+        // player is actively searching, not shown any earlier than this (confirmed timing).
+        Debug.Log(_storyKeywords != null && _storyKeywords.Count > 0
+            ? $"[FindObjectTask] Showing keywords: {string.Join(", ", _storyKeywords)}"
+            : "[FindObjectTask] _storyKeywords is null/empty at EnterGuessingPhase() — nothing to show.");
+        _bubble?.ShowKeywords(_storyKeywords);
     }
 
     // ── Private — tap handling (correct / wrong / hint) ────────────────────────
@@ -478,7 +549,7 @@ public class FindObjectTask : MonoBehaviour
 
     private void OnItemTapped(Interactive tapped)
     {
-        if (!_active || !_guessingActive || tapped == null) return;
+        if (!_active || !_guessingActive || _processingTap || tapped == null) return;
 
         string key = tapped.gameObject.name;
 
@@ -511,8 +582,10 @@ public class FindObjectTask : MonoBehaviour
 
     private void HandleCorrectTap()
     {
+        _processingTap = true; // defensive — StopGuessing() already blocks further taps via _guessingActive
         StopGuessing();
         _navUI?.HideHintButton();
+        _bubble?.HideHelper(); // drop the filler/hint panel and thinking indicator
         // Clear the picked item out of the HUD slot right away rather than waiting for
         // FinishSession() — that only runs once the success line below finishes playing, which
         // would leave the tapped item sitting in Object_2 for the whole congratulatory message.
@@ -520,13 +593,20 @@ public class FindObjectTask : MonoBehaviour
         // Correct guess: the character responds in the main bubble, not the helper panel.
         _ = RunFollowupAsync(_kitchenGame.BuildSuccessMessage(CurrentGameItem),
                               fallbackLines: new List<string> { "Great job — you found it!" },
-                              onComplete: FinishSession,
+                              onComplete: () =>
+                              {
+                                  _processingTap = false;
+                                  // Offer another round instead of always ending the session.
+                                  if (_navUI != null) _navUI.ShowPlayAgainChoice();
+                                  else FinishSession();
+                              },
                               useHelper: false);
     }
 
     private void HandleWrongTap(string wrongKey)
     {
         _wrongAttempts++;
+        _processingTap = true; // cleared once this tap's whole dialogue sequence finishes playing
 
         // The one try granted after the glow reveal (OnHintRequested()) was also wrong — stop
         // nudging and show the item outright instead of giving more spatial hints.
@@ -536,21 +616,28 @@ public class FindObjectTask : MonoBehaviour
             return;
         }
 
-        FillerEntry filler = fillerBank != null ? fillerBank.GetRandomWrongGuessFiller() : null;
-        if (filler != null) _bubble?.ShowHelperFiller(filler);
+        if (fillerPhraseBank != null)
+            _bubble?.ShowHelperStitchedFiller(fillerPhraseBank.wrongGuessPhrases.PickRandomPhrases());
+        else if (fillerBank != null)
+            _bubble?.ShowHelperFiller(fillerBank.GetRandomWrongGuessFiller());
+        else
+            Debug.LogWarning("[FindObjectTask] Neither fillerPhraseBank nor fillerBank is assigned — " +
+                              "no filler/thinking-indicator will play on a wrong tap.");
 
-        if (_wrongAttempts >= wrongAttemptsForHint)
+        if (_wrongAttempts >= FindObjectDifficultyManager.CurrentSettings.wrongAttemptsForHint)
             _navUI?.ShowHintButton();
 
         // Wrong guess: the nudge goes in the helper panel, never overwriting the story above.
         _ = RunFollowupAsync(_kitchenGame.BuildWrongGuessMessage(CurrentGameItem, wrongKey),
                               fallbackLines: new List<string> { "That's not quite it — want to try again?" },
+                              onComplete: () => _processingTap = false,
                               useHelper: true);
     }
 
     /// <summary>
-    /// Fires once, when the glowing hint button (shown after <see cref="wrongAttemptsForHint"/>
-    /// wrong taps) is clicked: makes the target item glow in the scene via its own
+    /// Fires once, when the glowing hint button (shown after
+    /// <see cref="FindObjectDifficultyManager.CurrentSettings"/>'s wrong-tap threshold) is
+    /// clicked: makes the target item glow in the scene via its own
     /// <see cref="GlowEffect"/> component and gives the player one more try before
     /// <see cref="RevealItemInHud"/> shows it outright.
     /// </summary>
@@ -558,6 +645,7 @@ public class FindObjectTask : MonoBehaviour
     {
         _hintLevel++;
         _revealArmed = true;
+        _processingTap = true; // cleared once this hint's whole dialogue sequence finishes playing
         // One-shot: this is a single escalation to "it's glowing, try again", not a repeatable
         // button for ever-more-specific text hints.
         _navUI?.HideHintButton();
@@ -579,11 +667,14 @@ public class FindObjectTask : MonoBehaviour
                               "reveal will skip the glow cue and go straight to the text prompt.");
         }
 
-        FillerEntry filler = fillerBank != null ? fillerBank.GetRandomHintFiller() : null;
-        if (filler != null) _bubble?.ShowHelperFiller(filler);
+        if (fillerPhraseBank != null)
+            _bubble?.ShowHelperStitchedFiller(fillerPhraseBank.hintPhrases.PickRandomPhrases());
+        else if (fillerBank != null)
+            _bubble?.ShowHelperFiller(fillerBank.GetRandomHintFiller());
 
         _ = RunFollowupAsync(_kitchenGame.BuildGlowRevealMessage(CurrentGameItem),
                               fallbackLines: new List<string> { "Look closely — it's glowing now! Give it one more try." },
+                              onComplete: () => _processingTap = false,
                               useHelper: true);
     }
 
@@ -602,6 +693,7 @@ public class FindObjectTask : MonoBehaviour
         // Important enough to say in the main bubble, not the helper panel.
         _ = RunFollowupAsync(_kitchenGame.BuildFullRevealMessage(CurrentGameItem),
                               fallbackLines: new List<string> { "Here it is — right there! Go ahead and tap it." },
+                              onComplete: () => _processingTap = false,
                               useHelper: false);
     }
 
@@ -617,7 +709,9 @@ public class FindObjectTask : MonoBehaviour
         string json = null;
         try
         {
-            json = await _kitchenGame.SendAsync(_conversation);
+            // Fast/cheap model for these low-stakes follow-ups — the main story (which sets up
+            // the whole session) is the one call still worth the better/slower model.
+            json = await _kitchenGame.SendAsync(_conversation, useFastModel: true);
         }
         catch (System.Exception e)
         {
@@ -663,7 +757,11 @@ public class FindObjectTask : MonoBehaviour
         onComplete?.Invoke();
     }
 
-    private void FinishSession()
+    /// <param name="playAgain">
+    /// When true, the normal teardown still runs but the player is NOT sent home — a fresh round
+    /// (<see cref="Begin"/>) starts right after instead.
+    /// </param>
+    private void FinishSession(bool playAgain = false)
     {
         if (!_active) return;
         _active = false;
@@ -681,7 +779,8 @@ public class FindObjectTask : MonoBehaviour
         _hudShouldBeVisible = false;
         if (_hudSelectedObjects != null) _hudSelectedObjects.SetActive(false);
 
-        if (_lumiereButton != null) _lumiereButton.SetActive(true);
+        // Stays hidden between rounds — Begin() would only hide it again straight away.
+        if (_lumiereButton != null) _lumiereButton.SetActive(!playAgain);
 
         // The reveal glow lives on the world item itself, outside anything else this method
         // already tears down — clear it explicitly or it stays lit after the session ends.
@@ -731,6 +830,13 @@ public class FindObjectTask : MonoBehaviour
                 _bubble = null;
             }
 
+            if (playAgain)
+            {
+                // Wait out FadeOutThen's own fade-back-in so the new round's fade starts clean.
+                StartCoroutine(BeginNextRoundAfterFade());
+                return;
+            }
+
             if (SceneTransitionManager.Instance != null)
                 SceneTransitionManager.Instance.ReturnHome();
         };
@@ -752,8 +858,16 @@ public class FindObjectTask : MonoBehaviour
         TargetItemKey        = null;
         CurrentProfile       = null;
         _conversation        = null;
+        _storyKeywords       = null;
         _wrongAttempts       = 0;
         _hintLevel           = 0;
+        _processingTap       = false;
+    }
+
+    private IEnumerator BeginNextRoundAfterFade()
+    {
+        yield return new WaitForSecondsRealtime(0.5f);
+        Begin();
     }
 
     // ── Private — fallback dialogue ────────────────────────────────────────────
@@ -1012,7 +1126,7 @@ public class FindObjectTask : MonoBehaviour
 
     // ── Private — talking animation ────────────────────────────────────────────
 
-    private static void SetTalking(CharacterAgent agent, bool talking)
+    internal static void SetTalking(CharacterAgent agent, bool talking)
     {
         if (agent == null) return;
         foreach (var anim in agent.GetComponentsInChildren<Animator>(true))
@@ -1031,7 +1145,7 @@ public class FindObjectTask : MonoBehaviour
 
     // ── Private — NPC pause / resume ──────────────────────────────────────────
 
-    private static void PauseNPC(CharacterAgent agent)
+    internal static void PauseNPC(CharacterAgent agent)
     {
         GameObject go = agent.gameObject;
         go.GetComponent<NPCRouteWander>()?.Pause();
@@ -1055,7 +1169,7 @@ public class FindObjectTask : MonoBehaviour
         }
     }
 
-    private static void ResumeNPC(CharacterAgent agent)
+    internal static void ResumeNPC(CharacterAgent agent)
     {
         if (agent == null) return;
         GameObject go = agent.gameObject;
@@ -1355,7 +1469,7 @@ public class FindObjectTask : MonoBehaviour
         // elsewhere, a timing race before Awake()'s direct reference takes effect) to never
         // transiently show it, force it closed any frame it shouldn't be open — catches it
         // regardless of the exact mechanism, within one frame.
-        if (_hudSelectedObjects != null && !_hudShouldBeVisible && _hudSelectedObjects.activeSelf)
+        if (_hudSelectedObjects != null && !_hudShouldBeVisible && !ExternalTaskOwnsHud && _hudSelectedObjects.activeSelf)
             _hudSelectedObjects.SetActive(false);
 
         if (_guessingActive && _facePiPCamera != null && _chosenAgent != null)

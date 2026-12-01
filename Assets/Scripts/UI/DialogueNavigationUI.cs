@@ -39,6 +39,12 @@ public class DialogueNavigationUI : MonoBehaviour
     /// <summary>Fired when the hint/"reveal answer" button (centered between ◀ ▶) is tapped.</summary>
     public System.Action OnHint;
 
+    /// <summary>Fired when "Find another" (shown after a correct guess) is tapped.</summary>
+    public System.Action OnPlayAgain;
+
+    /// <summary>Fired when "I'm done" (shown after a correct guess) is tapped.</summary>
+    public System.Action OnDone;
+
     // ── Inspector ──────────────────────────────────────────────────────────────
     [Header("Appearance")]
     [SerializeField] private Color buttonColor     = new Color(0.18f, 0.18f, 0.28f, 0.92f);
@@ -66,6 +72,8 @@ public class DialogueNavigationUI : MonoBehaviour
     private Image   _nextImage;
     private Button  _lookAroundButton;
     private Button  _hintButton;
+    private Button  _playAgainButton;
+    private Button  _doneButton;
 
     // ── Unity ──────────────────────────────────────────────────────────────────
 
@@ -94,6 +102,8 @@ public class DialogueNavigationUI : MonoBehaviour
         _prevButton.gameObject.SetActive(true);
         _nextButton.gameObject.SetActive(true);
         _lookAroundButton.gameObject.SetActive(false);
+        _playAgainButton.gameObject.SetActive(false);
+        _doneButton.gameObject.SetActive(false);
         // Deliberately NOT touching _hintButton here — its visibility is controlled solely by
         // ShowHintButton()/HideHintButton() (called after enough wrong guesses), not tied to
         // paging through the arrows.
@@ -120,6 +130,30 @@ public class DialogueNavigationUI : MonoBehaviour
         // Look Around button, which occupies the same centered spot.
         _hintButton.gameObject.SetActive(false);
         _lookAroundButton.gameObject.SetActive(true);
+        _playAgainButton.gameObject.SetActive(false);
+        _doneButton.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Replaces everything else with two buttons — "Find another" and "I'm done" — shown after a
+    /// correct guess once the success line has finished playing.
+    /// </summary>
+    public void ShowPlayAgainChoice()
+    {
+        gameObject.SetActive(true);
+        _prevButton.gameObject.SetActive(false);
+        _nextButton.gameObject.SetActive(false);
+        _lookAroundButton.gameObject.SetActive(false);
+        HideHintButton();
+        _playAgainButton.gameObject.SetActive(true);
+        _doneButton.gameObject.SetActive(true);
+    }
+
+    /// <summary>Changes the text on the last-line button (default "Look Around").</summary>
+    public void SetLookAroundLabel(string text)
+    {
+        TMP_Text label = _lookAroundButton != null ? _lookAroundButton.GetComponentInChildren<TMP_Text>(true) : null;
+        if (label != null) label.text = text;
     }
 
     /// <summary>Hides the navigation HUD.</summary>
@@ -186,28 +220,44 @@ public class DialogueNavigationUI : MonoBehaviour
         _lookAroundButton = BuildLookAroundButton();
         _lookAroundButton.onClick.AddListener(() => OnLookAround?.Invoke());
         _lookAroundButton.gameObject.SetActive(false);
+
+        // Post-guess choice: two side-by-side wide buttons in the same bottom band.
+        float choiceOffset = lookAroundSize.x * 0.5f + 12f;
+        _playAgainButton = BuildTextButton("PlayAgainButton", "Find another", lookAroundColor,
+                                           lookAroundSize, new Vector2(-choiceOffset, bottomOffset));
+        _playAgainButton.onClick.AddListener(() => OnPlayAgain?.Invoke());
+        _playAgainButton.gameObject.SetActive(false);
+
+        _doneButton = BuildTextButton("DoneButton", "I'm done", buttonColor,
+                                      lookAroundSize, new Vector2(choiceOffset, bottomOffset));
+        _doneButton.onClick.AddListener(() => OnDone?.Invoke());
+        _doneButton.gameObject.SetActive(false);
     }
 
     private Button BuildLookAroundButton()
+        => BuildTextButton("LookAroundButton", "Look Around", lookAroundColor,
+                           lookAroundSize, new Vector2(0f, bottomOffset));
+
+    private Button BuildTextButton(string goName, string label, Color color, Vector2 size, Vector2 position)
     {
-        GameObject go = new GameObject("LookAroundButton");
+        GameObject go = new GameObject(goName);
         go.transform.SetParent(transform, false);
 
         RectTransform rt    = go.AddComponent<RectTransform>();
         rt.anchorMin        = new Vector2(0.5f, 0f);
         rt.anchorMax        = new Vector2(0.5f, 0f);
         rt.pivot            = new Vector2(0.5f, 0f);
-        rt.sizeDelta        = lookAroundSize;
-        rt.anchoredPosition = new Vector2(0f, bottomOffset);
+        rt.sizeDelta        = size;
+        rt.anchoredPosition = position;
 
         Image img = go.AddComponent<Image>();
-        img.color = lookAroundColor;
+        img.color = color;
 
         Button btn = go.AddComponent<Button>();
         ColorBlock cb       = btn.colors;
-        cb.normalColor      = lookAroundColor;
-        cb.highlightedColor = new Color(lookAroundColor.r + 0.1f, lookAroundColor.g + 0.1f, lookAroundColor.b + 0.1f, lookAroundColor.a);
-        cb.pressedColor     = new Color(lookAroundColor.r - 0.05f, lookAroundColor.g - 0.05f, lookAroundColor.b - 0.05f, lookAroundColor.a);
+        cb.normalColor      = color;
+        cb.highlightedColor = new Color(color.r + 0.1f, color.g + 0.1f, color.b + 0.1f, color.a);
+        cb.pressedColor     = new Color(color.r - 0.05f, color.g - 0.05f, color.b - 0.05f, color.a);
         btn.colors          = cb;
 
         GameObject lblGO    = new GameObject("Label");
@@ -219,7 +269,7 @@ public class DialogueNavigationUI : MonoBehaviour
         lblRT.offsetMax     = Vector2.zero;
 
         TextMeshProUGUI tmp = lblGO.AddComponent<TextMeshProUGUI>();
-        tmp.text            = "Look Around";
+        tmp.text            = label;
         tmp.fontSize        = 20f;
         tmp.fontStyle       = FontStyles.Bold;
         tmp.color           = Color.white;

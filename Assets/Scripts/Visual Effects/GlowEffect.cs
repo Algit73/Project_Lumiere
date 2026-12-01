@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 
 public class GlowEffect : MonoBehaviour
 {
@@ -7,13 +8,18 @@ public class GlowEffect : MonoBehaviour
     public float glowSpeed = 2f; // Speed of glowing
     public float minIntensity = 0f; // Minimum emission intensity
     public float maxIntensity = 1f; // Maximum emission intensity
-    public int glowMaterialIndex = 1; // Index of the glow material in the material array
-    private Material glowMaterial;
 
-    private Material material;
+    // Every material on EVERY renderer glows, not just one indexed slot on one renderer — many
+    // low-poly props (e.g. Kenney's food-kit models) are built from several separate pieces, each
+    // its own child GameObject with its own Renderer/materials (Meat_Sandwich_Fridge is 7 separate
+    // <node>s in sub.dae — bread, lettuce, meat, tomatoes x3 — each a distinct Renderer, not one
+    // renderer with 7 material slots like Watermelon_Fridge's single-mesh case). Glowing only the
+    // first renderer found (or only one material slot on it) lights up just one ingredient/region
+    // — invisible in practice for most of the mesh even though the effect is technically "working".
+    private List<Material> glowMaterials = new List<Material>();
+
     private float emissionIntensity;
     private bool increasing = true;
-    // private bool isActive = false; // Indicates whether the glow effect is active
     private Coroutine glowCoroutine;
 
     void Start()
@@ -22,43 +28,46 @@ public class GlowEffect : MonoBehaviour
     }
 
     /// <summary>
-    /// Resolves <see cref="glowMaterial"/> and enables emission on it. Idempotent and safe to call
-    /// from <see cref="Activate"/> directly — a component added via AddComponent() at runtime
-    /// (e.g. FindObjectTask's reveal flow) can have Activate() called the same frame it's added,
-    /// before Unity has run its own Start(), so Activate() can't just assume Start() already did this.
+    /// Resolves <see cref="glowMaterials"/> (every material on every renderer under this
+    /// GameObject) and enables emission on each. Idempotent and safe to call from
+    /// <see cref="Activate"/> directly — a component added via AddComponent() at runtime (e.g.
+    /// FindObjectTask's reveal flow) can have Activate() called the same frame it's added, before
+    /// Unity has run its own Start(), so Activate() can't just assume Start() already did this.
     /// </summary>
     private void EnsureMaterial()
     {
-        if (glowMaterial != null) return;
+        if (glowMaterials.Count > 0) return;
 
-        // GetComponentInChildren, not GetComponent: most item prefabs have the actual mesh (and
-        // its Renderer) on a CHILD GameObject under an empty root transform — the same transform
-        // Interactive/this component live on. GetComponent<Renderer>() alone would find nothing
-        // for any item shaped that way and silently never glow.
-        Renderer renderer = GetComponentInChildren<Renderer>();
+        // GetComponentsInChildren (plural), not GetComponent/GetComponentInChildren (singular):
+        // most item prefabs have the actual mesh (and its Renderer) on CHILD GameObject(s) under
+        // an empty root transform — the same transform Interactive/this component live on. Plain
+        // GetComponent<Renderer>() would find nothing for any item shaped that way, and the
+        // singular GetComponentInChildren<Renderer>() only grabs the FIRST one — models built from
+        // several separate pieces, each its own Renderer (e.g. Meat_Sandwich_Fridge: bread,
+        // lettuce, meat, tomatoes as 7 separate nodes/renderers in the source .dae), would then
+        // only glow whichever one happened to be first, leaving the rest of the mesh dark.
+        Renderer[] renderers = GetComponentsInChildren<Renderer>();
 
-        if (renderer != null && renderer.materials.Length > 0)
+        if (renderers.Length == 0)
         {
-            // Most items only have a single material (index 0) — glowMaterialIndex (default 1)
-            // assumed a dedicated second "glow" material slot that most props don't actually have.
-            // Clamp into range instead of requiring one, so a single-material item still glows
-            // (on its only material) rather than silently failing with an out-of-bounds warning.
-            int index = Mathf.Clamp(glowMaterialIndex, 0, renderer.materials.Length - 1);
-            glowMaterial = renderer.materials[index];
-
-            // Setting _EmissionColor alone does nothing visually unless the shader's emission
-            // feature is actually enabled on the material (normally toggled via the "Emission"
-            // checkbox in the material Inspector) — enable it here so this works even on a
-            // material that's never had that touched.
-            glowMaterial.EnableKeyword("_EMISSION");
-            glowMaterial.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-
-            glowMaterial.SetColor("_EmissionColor", emissionColor * minIntensity);
+            Debug.LogWarning($"GlowEffect ({name}): no Renderer was found on this GameObject or " +
+                              "its children — glow will not be visible.");
+            return;
         }
-        else
+
+        foreach (Renderer renderer in renderers)
         {
-            Debug.LogWarning($"GlowEffect ({name}): no Renderer with at least one material was " +
-                              "found on this GameObject or its children — glow will not be visible.");
+            foreach (Material mat in renderer.materials)
+            {
+                // Setting _EmissionColor alone does nothing visually unless the shader's emission
+                // feature is actually enabled on the material (normally toggled via the
+                // "Emission" checkbox in the material Inspector) — enable it here so this works
+                // even on a material that's never had that touched.
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                mat.SetColor("_EmissionColor", emissionColor * minIntensity);
+                glowMaterials.Add(mat);
+            }
         }
     }
 
@@ -72,7 +81,7 @@ public class GlowEffect : MonoBehaviour
         increasing = true;
         while (true) // This will run indefinitely
         {
-            if (glowMaterial != null)
+            if (glowMaterials.Count > 0)
             {
                 // Adjust the emission intensity over time
                 if (increasing)
@@ -94,8 +103,10 @@ public class GlowEffect : MonoBehaviour
                     }
                 }
 
-                // Apply the emission color with intensity to the glow material
-                glowMaterial.SetColor("_EmissionColor", emissionColor * emissionIntensity);
+                // Apply the emission color with intensity to every glowing material
+                Color c = emissionColor * emissionIntensity;
+                for (int i = 0; i < glowMaterials.Count; i++)
+                    glowMaterials[i].SetColor("_EmissionColor", c);
             }
 
             // Wait for the next frame
@@ -105,17 +116,17 @@ public class GlowEffect : MonoBehaviour
 
     private void set_material_transparent (bool set)
     {
-        if (glowMaterial == null) return;
-        if (set) glowMaterial.renderQueue = 3000;
-        else glowMaterial.renderQueue = 1;
-
+        if (glowMaterials.Count == 0) return;
+        int queue = set ? 3000 : 1;
+        for (int i = 0; i < glowMaterials.Count; i++)
+            glowMaterials[i].renderQueue = queue;
     }
 
     public void Activate()
     {
         EnsureMaterial();
-        Debug.Log(glowMaterial != null
-            ? $"[GlowEffect] Activate() on '{name}' — glowing material '{glowMaterial.name}'."
+        Debug.Log(glowMaterials.Count > 0
+            ? $"[GlowEffect] Activate() on '{name}' — glowing {glowMaterials.Count} material(s)."
             : $"[GlowEffect] Activate() on '{name}' — no material resolved, nothing will be visible.");
 
         emissionIntensity = minIntensity; // Reset intensity when activated
@@ -143,8 +154,9 @@ public class GlowEffect : MonoBehaviour
             glowCoroutine = null;
 
             /// Reset the glow to its minimum intensity
-            if (glowMaterial != null)
-                glowMaterial.SetColor("_EmissionColor", emissionColor * minIntensity);
+            Color c = emissionColor * minIntensity;
+            for (int i = 0; i < glowMaterials.Count; i++)
+                glowMaterials[i].SetColor("_EmissionColor", c);
         }
     }
 }

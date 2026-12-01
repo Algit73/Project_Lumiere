@@ -7,6 +7,560 @@ Format:
 - Each release or working milestone should include `Added`, `Changed`, `Fixed`, and `Notes` when relevant.
 - Dates use `YYYY-MM-DD`.
 
+## [2026-11-10] Changed — Word Naming Follows the Find Object Flow, Adds Letter Tiles
+
+### Changed
+
+- **Step order reworked**: previously the HUD object and answer boxes appeared immediately. Now,
+  like Find Object, the random character is framed in the Focus Scene close-up and tells a short
+  story with clues (up to the difficulty's `maxStoryLines`, paged with ◀ ▶, object not shown). On
+  the last line a "Show me" button (`DialogueNavigationUI.SetLookAroundLabel`) reveals the object
+  in the HUD, shows the AI's keywords, and opens the answer step.
+- `WordNamingGame.BuildInitialMessages` now writes the story (plus `keywords`) and takes a `Mode`.
+
+### Added
+
+- **Letter tiles version** (`WordChoiceUI.PresentLetters`): the word's letters are scattered as
+  tiles; tapping places them in the next slot so the word builds up in order, tapping a filled
+  slot takes the letter back, Submit checks it. Words of 3 to 9 letters only.
+- Rounds rotate through: choice boxes audio-only, choice boxes audio + text, letter tiles.
+
+### Notes
+
+- Not yet tested in Unity.
+
+## [2026-11-09] Added — Word Naming, Round One
+
+### Added
+
+- **`WordNamingTask`** (`Assets/Scripts/Tasks/`): the Name button now opens the Focus Scene and
+  starts Word Naming (replaces the old `Word_Exercise`, which is left in the project but no longer
+  wired). A character shows one scene object in the HUD and asks the player to name it, giving
+  clues from the object's profile (category, color, description) without saying the name.
+  Auto-created by `WordNamingBootstrap` when the pending task is `Name`, so no scene setup is needed.
+- **`WordNamingGame`**: picks scene `Interactive` objects (preferring ones with a description),
+  chooses 3 distractors (same category first) and builds the prompts. Uses the fast model.
+- **`WordChoiceUI`** (`Assets/Scripts/UI/`): large rounded answer boxes in a bubble-style panel
+  under the speech bubble. One tap selects a box and speaks its word; Submit confirms. Two
+  versions that alternate by round (audio-only first, then audio + text).
+- Wrong answer: the box greys out and the character gives a new clue. Correct answer: success
+  line, then "Next word" / "I'm done".
+
+### Changed
+
+- `SceneTransitionManager.PeekPendingTask()` added; `FindObjectTask.Start()` now only consumes
+  the pending task when it is `Find`, so it no longer swallows a `Name` task.
+- `FindObjectTask` exposes a small shared surface (HUD, dialogue stack, framing, NPC hide/restore,
+  `ExternalTaskOwnsHud`) and made `PauseNPC`/`ResumeNPC`/`SetTalking` `internal static`.
+- `Lumier_MainController`: `StartFindObjectGame()` now delegates to `StartFocusSceneTask(TaskType)`.
+
+### Notes
+
+- Round order / question types (name, category, color, use, place, related items) are deferred;
+  every round currently asks to name an object. Not yet tested in Unity.
+
+## [2026-11-08] Docs — Feature Status Document, Project Docs Refresh
+
+### Added
+
+- **`FEATURES_STATUS.md`**: one table per area (Find Object, settings, planned Word Naming, other
+  game ideas, cleanup) with a description and a status (implemented / in progress / not started)
+  per feature.
+
+### Changed
+
+- `LUMIERE_PROJECT_DOCS.md` §17.2: continuous play marked implemented, and a follow-on note added
+  for the tap guard, helper-panel hiding and double-filler fix.
+
+### Notes
+
+- Difficulty-for-current-session stays deferred. Word Naming is only planned so far.
+
+## [2026-11-07] Added — Continuous Play ("Find another" / "I'm done")
+
+### Added
+
+- **Another round after a correct guess**: once the success line finishes, `DialogueNavigationUI`
+  now shows two buttons (`ShowPlayAgainChoice()`, events `OnPlayAgain` / `OnDone`) instead of
+  `FindObjectTask` ending the session automatically.
+- **`FinishSession(bool playAgain = false)`**: with `playAgain: true` it runs the normal teardown
+  (bubble, NPC restore, HUD, glow cleanup, state reset) but skips `ReturnHome()` and keeps the
+  Lumiere button hidden; `BeginNextRoundAfterFade()` then calls `Begin()` once the fade-back-in
+  has finished, which consumes the next pooled session (new item and character).
+
+### Changed
+
+- `DialogueNavigationUI`: the Look Around button builder was generalised into `BuildTextButton()`
+  and shared by the two new buttons. `_bubble.OnExitClicked` is now a lambda because
+  `FinishSession` gained an optional parameter.
+
+### Notes
+
+- Difficulty is not asked again between rounds; the chosen one carries over.
+- Not yet tested on device.
+
+## [2026-11-06] Fix — Helper Panel Lingering After Correct Tap, Double Filler Before Hints
+
+### Fixed
+
+- **Helper (filler/hint) panel stayed visible after the correct item was picked**:
+  `HandleCorrectTap()` now calls `_bubble.HideHelper()` (also stops any filler audio/thinking
+  indicator), so only the main-bubble success line remains.
+- **Two fillers in a row before a wrong-guess/glow hint**: the recorded stitched filler played
+  first, then the AI reply opened with its own reaction line ("Hmm, not quite…") adding nothing.
+  `BuildWrongGuessMessage` and `BuildGlowRevealMessage` now tell the model a spoken reaction has
+  already played and to skip any opener and go straight to the new information.
+
+## [2026-11-05] Fix — Rapid-Tapping During the Guessing Phase Stacked Overlapping Dialogue
+
+### Fixed
+
+- **Repeated item taps during Find Object's guessing phase could each trigger a new
+  filler + follow-up dialogue before the previous one finished**, stacking overlapping lines/TTS.
+  `_guessingActive` alone didn't guard against this — it only flips `false` on a CORRECT tap, so
+  wrong taps (and the hint button) were never blocked from re-firing mid-sequence. **Fixed:**
+  added a `_processingTap` flag in `FindObjectTask`, set `true` the instant a tap or hint click is
+  accepted and checked (alongside `_guessingActive`) in `OnItemTapped()`'s early-return guard, so
+  no new tap is accepted until the current dialogue sequence (filler + real response, played
+  sequentially) fully finishes. Reset via `onComplete` on every `RunFollowupAsync()` call site
+  (`HandleCorrectTap`, `HandleWrongTap`, `OnHintRequested`, `RevealItemInHud`), plus defensively in
+  `Begin()`/`FinishSession()` so a session never starts or ends with it stuck `true`.
+
+## [2026-11-04] Fix — Glow Still Didn't Work for Multi-Piece Models (Meat_Sandwich_Fridge)
+
+### Fixed
+
+- **`GlowEffect` only glowed the FIRST renderer it found, not every renderer**: the previous
+  multi-material fix (glow every material on *a* renderer) assumed one renderer with multiple
+  material slots, which is how `Watermelon_Fridge` (a single mesh) is built — but models made of
+  several separate pieces, each its own child GameObject with its own `Renderer`, are a different
+  shape entirely. `Meat_Sandwich_Fridge` (`sub.dae`) is 7 separate `<node>`s — bread, lettuce,
+  meat, tomatoes x3 — each a distinct Renderer. `GetComponentInChildren<Renderer>()` (singular)
+  only ever grabbed the first one, so only one ingredient would glow while the rest of the mesh
+  stayed dark — easily read as "doesn't work" if that one piece isn't prominent. **Fixed:**
+  switched to `GetComponentsInChildren<Renderer>()` (plural) and loop every renderer's every
+  material — covers both shapes (single multi-material mesh, or several separate pieces) the same
+  way.
+
+## [2026-11-03] Added — "Keywords" Label + Margin Above the Chip Row
+
+### Added
+
+- **"Keywords" label** (`_keywordsLabel`, bold, left-aligned, auto-sizing so it can't silently
+  vanish the same way the old single-line text did) shown directly above the chip row, toggled on/
+  off alongside the chips in `ShowKeywords()`.
+- **`keywordsTopGapFrac`**: explicit gap between `ControlsRow` (speed slider) and the keywords
+  block below it — previously an implicit, small fixed 10px gap baked into the position math with
+  no dedicated control.
+
+### Changed
+
+- The keywords block is now gap + label + chip row (`keywordsBlockHeight` = all three combined),
+  extending the panel's height the same way the chip row alone used to — `BodyText`/`ControlsRow`
+  positioning already read this total via one field, so no other math needed touching.
+- Chip row alignment changed from `MiddleCenter` to `MiddleLeft`, matching the label above it.
+
+## [2026-11-03] Fix — Chip Sizing Measured Directly, Not Via ContentSizeFitter
+
+The previous fix (forcing a layout rebuild) didn't actually resolve it — chips were still
+collapsed with overlapping text. Root cause was one layer deeper than the layout pass itself.
+
+### Fixed
+
+- **`ContentSizeFitter` depends on `TMP_Text`'s own internal mesh/geometry for "preferred size",
+  which has the identical "doesn't reliably recalculate synchronously for script-built content
+  within one frame" problem as the layout rebuild pass — forcing the rebuild wasn't enough because
+  the thing it was rebuilding *from* (TMP's preferred size) could itself still be stale/zero.**
+  Replaced `ContentSizeFitter` with a direct measurement: `BuildKeywordChip()` now calls
+  `TMP_Text.GetPreferredValues(text, 0, 0)` right after setting the text and applies the result to
+  `sizeDelta` itself, immediately — no dependency on TMP's internal rebuild timing at all. The
+  `LayoutRebuilder.ForceRebuildLayoutImmediate()` call (from the previous fix) stays, now only
+  responsible for *positioning* the chips via the row's `HorizontalLayoutGroup`, using sizes that
+  are already correct and final by the time it runs.
+
+## [2026-11-03] Fix — Keyword Chips Rendered as Tiny Circles, Text Overlapping
+
+### Fixed
+
+- **Chips collapsed to their own corner radius instead of growing to fit their text, words
+  overlapping on top of each other**: `ContentSizeFitter`/`HorizontalLayoutGroup` both resolve via
+  Unity's layout rebuild pass, which doesn't run mid-frame on its own for UI built purely in
+  script within a single frame — every chip stayed at its default near-zero `RectTransform` size,
+  so the 9-sliced rounded sprite collapsed down to just its corner radius (reading as a small
+  circle), while the unclipped `TextMeshProUGUI` child (no masking) rendered at its natural
+  unconstrained size regardless, with every chip clustered at roughly the same position since none
+  had been pushed apart by the (never-ran) layout pass. **Fixed:** `ShowKeywords()` now calls
+  `LayoutRebuilder.ForceRebuildLayoutImmediate()` on the row after building all chips — this
+  recursively rebuilds the whole subtree (each chip's `ContentSizeFitter`, then the row's
+  `HorizontalLayoutGroup` repositioning them using their now-correct sizes), guaranteeing
+  correctly-sized, correctly-spaced chips the same frame they're built.
+
+## [2026-11-02] Changed — Keywords Shown as Individual Rounded Pills, Not One Text Line
+
+Per feedback once keywords finally became visible: too small, italic, and wanted as individual
+tag/chip boxes rather than one bullet-separated string.
+
+### Changed
+
+- **One chip per keyword** instead of a single `string.Join(" • ", keywords)` TMP text: each
+  keyword now gets its own rounded-pill `GameObject` (`BuildKeywordChip()`) — a 9-sliced
+  procedurally-generated rounded-rect sprite (`GetOrCreateChipSprite()`, cached/shared across
+  chips and sessions) sized to the keyword's own text via `ContentSizeFitter`, laid out in a
+  `HorizontalLayoutGroup` (`KeywordsRow`, now `_keywordsRowContainer` — a container, not a single
+  `TextMeshProUGUI`). No custom shader involved (deliberately avoided, same reasoning as
+  BubblePanel/HelperPanel) — just a small runtime-generated `Texture2D`/`Sprite`.
+- **Normal style, full size**: chip text is `FontStyles.Normal` (was `Italic`) at
+  `AccessibilitySettings.FontSize` directly (was auto-sized down to fit a thin single-line strip —
+  no longer needed now that each chip grows to fit its own text instead of text shrinking to fit a
+  fixed-height line). `keywordsRowHeightFrac` default raised (0.032 → 0.055) to comfortably fit
+  normal-sized chips with padding instead of a thin caption strip.
+- Chip background color is a fixed accent (not tied to `AccessibilitySettings`) so chips read as
+  self-contained tags regardless of whatever panel/text colors the player has picked — same
+  reasoning any badge/tag UI component uses a color independent of the surrounding theme.
+- `ShowKeywords()` now clears and rebuilds all chips from scratch each call (`Destroy()` on
+  existing `KeywordsRow` children first).
+
+## [2026-11-02] Fix — Keywords Text Silently Dropped by TMP When It Didn't Fit Its Row
+
+### Fixed
+
+- **Keywords text still invisible after the color fix — text/color/position all verified correct
+  via logging and manual Inspector check, yet nothing rendered**: the `KeywordsRow` container's
+  height is a fixed screen fraction (`keywordsRowHeightFrac`, ~19.55px in the reported case), but
+  `AccessibilitySettings.FontSize` is player-adjustable and had been raised enough that the text's
+  actual line height (a 20pt line needs roughly ~24px) exceeded that fixed container height.
+  Combined with `overflowMode = Ellipsis` (meant for horizontal single-line truncation), TMP can
+  decide there isn't even room for the ellipsis itself and render nothing at all, rather than
+  clip — reproducible exactly with the logged values (fontSize 20 in a 19.55px-tall box).
+  **Fixed:** switched to `enableAutoSizing` (with `fontSizeMin = 8`, `fontSizeMax` driven from
+  `AccessibilitySettings` instead of a fixed `fontSize`) so the text always shrinks to fit its row
+  regardless of how large the player's font-size preference gets, with `overflowMode = Overflow`
+  kept as a last-resort safety net on top so it can never silently vanish again even in some other
+  edge case neither of us has hit yet.
+
+## [2026-11-02] Fix — Keywords Text Invisible Against Custom Light Background
+
+### Fixed
+
+- **Keywords text was set correctly (confirmed via logging — right content, active, correctly
+  sized/positioned) but never visible on screen**: `_keywordsText.color` was left as a fixed
+  light-lavender color, the only bubble text element `ApplyAccessibilitySettings()` didn't tie to
+  `AccessibilitySettings.TextColor`. Against a light/white custom background (e.g. the white
+  swatch in `AccessibilitySettingsUI`), light text on a light background is effectively invisible.
+  Diagnostic logging (fontSize logged as 20, not the built-in default of ~12) confirmed the
+  player's accessibility settings were already customized. Now tracks `TextColor` like body/helper
+  text, applied both at build time and live via the existing `OnChanged` subscription.
+
+## [2026-11-01] Added — Story Keywords Strip at the Bottom of the Bubble
+
+### Added
+
+- **AI-generated keywords**: `KitchenFindGame.BuildInitialMessages()`'s JSON contract gained a
+  `"keywords"` array alongside `"lines"`/`"character_last_update"` — 3-5 short keywords (never the
+  item's name) capturing the character's reason, the item's traits, and the setting, generated in
+  the SAME call as the story (no extra API round-trip). `ClueLinesResponse.Keywords` parses it.
+- **Threaded through the pool**: `FindObjectPreparedSession.Keywords`, persisted to disk
+  (`PersistedSession.keywords`, schema version bumped to 3 — an older cached session never asked
+  for keywords and would otherwise silently load with none).
+- **`SpeechBubbleUI.ShowKeywords(List<string>)`**: a new thin strip at the very bottom of the
+  bubble panel (`KeywordsRow`), added on top of the panel's existing height (not carved out of
+  it, so nothing else shifts). Empty until populated — no separate show/hide toggle needed.
+  `FindObjectTask.EnterGuessingPhase()` calls it (confirmed timing: only once "Look Around" is
+  tapped and guessing starts, not during the initial NPC-framed story) — the bubble stays on
+  screen through the whole guessing phase, so the keywords act as a persistent quick reminder of
+  what/why while the player searches, without needing to re-read the whole story.
+
+## [2026-11-01] Fix — Glow Invisible on Multi-Material Items (e.g. Watermelon_Fridge)
+
+### Fixed
+
+- **`GlowEffect` glowed only ONE material slot** (`glowMaterialIndex`, previously clamped into
+  range but still just a single index) — fine for single-material props, but many low-poly items
+  (Kenney's food-kit models in particular) are built from several flat-colored materials, one per
+  region. `Watermelon_Fridge` alone has 7 (rind, stripes, flesh, seeds, stem...); glowing only
+  whichever one happened to be at the resolved index lit up a sliver of the mesh at best — easily
+  invisible in practice, which is exactly what was reported. **Fixed:** `GlowEffect` now resolves
+  and glows *every* material on the renderer (`glowMaterials` list, was a single `glowMaterial`)
+  instead of one indexed slot. `glowMaterialIndex` is gone — nothing referenced it elsewhere.
+
+## [2026-10-31] Added — `OpenAIBasics.FollowUpModelCandidates`: All Benchmarked Models, Named
+
+### Added
+
+- **`OpenAIBasics.FollowUpModelCandidates`**: every model actually benchmarked for the follow-up
+  turns, named as constants with their avg latency in a trailing comment (`Gpt5Mini`, `Gpt5Nano`,
+  `Gpt5_6Luna`, `Gpt4oMini`, `Gpt41Nano`, `Gpt35Turbo`). `FAST_MODEL` now reads
+  `FollowUpModelCandidates.Gpt4oMini` instead of a bare string literal — switching to a different
+  candidate later is a one-line change, no need to dig the model ids back out of the changelog or
+  re-run `test_model_speed.py` just to remember what was tried.
+
+## [2026-10-31] Notes — Verified gpt-5.6-luna, Still Slower Than gpt-4o-mini
+
+Per correction: the right model id is `gpt-5.6-luna` (the low-cost/high-volume tier of the newer
+GPT-5.6 family — Sol/Terra/Luna — released after this project's main story model, `gpt-5-mini`,
+was originally chosen), not `sol-luna`. Benchmarked it with the same
+`Assets/Scripts/OpenAI/Tools/test_model_speed.py`: avg ~2.3s/call — genuinely faster than the rest
+of the `gpt-5` family (`gpt-5-mini` ~4.2-5.5s, `gpt-5-nano` ~8.9-9.1s), but still ~3.5x slower than
+`gpt-4o-mini`/`gpt-4.1-nano` (~0.6-0.7s). `OpenAIBasics.FAST_MODEL` stays `gpt-4o-mini`.
+
+## [2026-10-30] Fix — Fast Follow-Up Model Was Actually Slower; Thinking Indicator Build Path
+
+### Fixed
+
+- **`gpt-5-nano` (the previous `FAST_MODEL` choice) was slower than `gpt-5-mini`, not faster**:
+  benchmarked with a new `Assets/Scripts/OpenAI/Tools/test_model_speed.py` (not part of the
+  runtime) — `gpt-5-nano` averaged ~9s/call vs `gpt-5-mini`'s ~4s; the `gpt-5` family appears to
+  carry high latency overhead across its whole size range, likely internal reasoning steps
+  regardless of tier. `gpt-4o-mini` and `gpt-4.1-nano` both averaged ~0.7s in the same test — ~6x
+  faster than `gpt-5-mini`, ~12x faster than `gpt-5-nano`. `OpenAIBasics.FAST_MODEL` switched to
+  `gpt-4o-mini`. (`sol-luna`, also benchmarked per request, isn't a real/available model — 404s.)
+- **Thinking indicator could silently never appear**: `BuildThinkingIndicator()` was only called
+  from the code-built hierarchy path (`BuildHierarchy()`), which a prefab-based bubble (`Tools >
+  Create Speech Bubble Prefab`) skips entirely — `ShowThinkingIndicator()` would then silently
+  no-op forever (`_thinkingIndicatorGO` stays null). Now also built unconditionally right after
+  the prefab-vs-code-built branch in `Awake()`, guarded so it only builds once either way.
+- Added a `Debug.LogWarning` in `FindObjectTask.HandleWrongTap()` when neither `fillerPhraseBank`
+  nor the legacy `fillerBank` is assigned, so a missing-assignment case (no filler, no indicator)
+  is visible in the Console instead of just silently doing nothing.
+
+## [2026-10-29] Fix — Unsupported TTS Voices, Thinking Indicator Redesign
+
+### Fixed
+
+- **Filler phrase audio generation 400'd on "ballad"**: `CharacterVoiceMap` (and the filler phrase
+  voice list) included the newer OpenAI voices (ash/ballad/coral/sage/verse), but
+  `OpenAITTSManager` uses the `tts-1`/`tts-1-hd` models, which only support the 6 "classic" voices
+  (alloy/echo/fable/onyx/nova/shimmer) — the newer ones belong to a different model/endpoint this
+  project doesn't use. This silently affected the MAIN story voice selection too (any character
+  mapped to one of the unsupported voices would have failed the same way, not just fillers).
+  `CharacterVoiceMap.GetVoice()` and `FillerPhraseBankTools.VoiceIds` both restricted to the 6
+  supported voices — some age/gender combinations now share a voice (e.g. all Seniors → Fable)
+  as an accepted tradeoff. Regenerated `filler_phrases.json` and re-ran
+  `generate_filler_phrase_audio.py` with the corrected list.
+
+### Changed
+
+- **"Thinking…" indicator redesigned**: the plain animated-dots text label is replaced with a
+  small glowing icon + "Thinking" label, reusing `SinusoidalGlowEffect` (the same glow already used
+  on the Lumiere button/hint button) rather than inventing a new visual language. It's a
+  self-contained element built by `SpeechBubbleUI` itself (not the real Lumiere button, which
+  stays fully hidden for the whole session as before) — shown only between a stitched filler
+  finishing and the real response arriving, exactly as before, just restyled.
+
+## [2026-10-28] Added — First-Person Prompt, Stitched Per-Voice Fillers, Thinking Indicator, Fast-Model Follow-Ups
+
+### Changed
+
+- **AI prompts now require first-person narration**: `KitchenFindGame.BuildInitialMessages()` (and
+  all four follow-up prompts — wrong-guess, glow-reveal hint, full-reveal, success) now explicitly
+  instruct "speak in first person... never say '{charName}' or refer to yourself in third person" —
+  fixes the model writing lines like "Victoria needs..." instead of "I was just thinking...".
+- **`BuildInitialMessages()` is difficulty-aware**: now reads `maxStoryLines`/`vocabularyGuidance`
+  from `FindObjectDifficultyManager.CurrentSettings` (added 2026-10-08 but never actually
+  consumed until now) and folds them into the instructions; wording tightened generally.
+- **Follow-up turns (wrong-guess/hint/success/reveal) now use a faster/cheaper model**:
+  `OpenAIBasics.FAST_MODEL` ("gpt-5-nano") via `KitchenFindGame.SendAsync(..., useFastModel: true)`
+  in `FindObjectTask.RunFollowupAsync()`. The main story turn (sets up the whole session) still
+  uses the slower/better `GPT_5_MINI`. Both `ContinueChatAsync()`/`SendAsync()` gained an optional
+  model parameter defaulting to the original behavior for any other caller.
+
+### Added
+
+- **`FillerPhraseBankSO.cs`**: replaces `FillerLineBankSO` for Find Object's wrong-guess/hint
+  fillers (old class/field kept as a legacy fallback, not removed). A `FillerPhraseSet` holds 4
+  short phrase pools (acknowledgment / reaction / status / transition) stitched together at
+  playback into one longer line, each phrase carrying one pre-recorded clip PER CHARACTER VOICE
+  (`VoiceClip`, keyed by `OpenAI.Voice.Id`) instead of one fixed narrator voice.
+- **`SpeechBubbleUI.ShowHelperStitchedFiller()`**: plays the 4 picked phrases' voice-matched clips
+  back-to-back via a new coroutine, showing the combined text immediately. Directly fixes the
+  reported problem — a short single-sentence filler finishing well before the real API response,
+  leaving a silent, unindicated dead gap that looked broken.
+- **"Thinking…" indicator**: once the stitched filler finishes playing, a small animated label
+  (`ThinkingIndicatorRoutine`) takes over in the corner of the helper panel and keeps cycling until
+  the real response arrives — `ShowHelper()`/`HideHelper()` now both call `StopFillerAndThinking()`
+  first, so it's always cleared the moment real content takes over.
+- **`generate_filler_phrase_audio.py`** + **`FillerPhraseBankTools.cs`**: new generation pipeline
+  (`Create Filler Phrase Bank Asset` → `Export Filler Phrases To JSON` → run the Python script →
+  `Auto-Assign Filler Phrase Clips`) that fans out every phrase across every character voice
+  (`FillerPhraseBankTools.VoiceIds`, matching `CharacterVoiceMap`'s voice set) instead of
+  generating one fixed-voice clip per sentence.
+
+### Notes
+
+- The stitched phrase texts (`FillerPhraseBankTools.cs`) are the literal set requested: part1
+  (Hmmmm/Oooh/Ahaaaa/Let's see/OK), part2 (I see/Nice try/Interesting/Nice shot), part3 (We're not
+  far/It's still not there), part4 (Let's think again/Let's try again/Let me explain it again) for
+  wrong guesses, with a parallel but distinct set for hints.
+- Audio for the new phrase bank hasn't been generated yet — `generate_filler_phrase_audio.py`
+  needs to actually be run (same as the original filler pipeline did) before
+  `FindObjectTask.fillerPhraseBank` has real clips to play; until then it falls back to whatever
+  text-only phrases exist (no audio, silent playback) unless `fillerBank` (legacy) is also assigned.
+
+## [2026-10-27] Fix — Settings/Find Object Panels Stacked Canvases on One Shared GameObject
+
+### Fixed
+
+- **Neither the Settings button nor "Find" did anything**: `AccessibilitySettingsUI` and
+  `FindObjectDifficultyUI` were both added directly onto `Lumier_MainController`'s own GameObject
+  (`gameObject.AddComponent<...>()`), and each independently builds its own full
+  `Canvas`/`CanvasScaler`/`GraphicRaycaster` in `Awake()` — meaning that one GameObject ended up
+  carrying multiple stacked Canvases (on top of `FindObjectPoolIndicatorUI`'s own, already there).
+  Multiple same-sort-order canvases sharing one GameObject have ambiguous raycast/render ordering.
+  `Lumier_MainController.Awake()` now creates each on its own dedicated child GameObject instead —
+  the same pattern `DialogueNavigationUI` already uses safely.
+
+### Notes
+
+- If the Settings button specifically still does nothing after this, double check
+  `Lumier_MainController.settingsButton` is actually assigned in the Inspector — without it, the
+  rebind falls back to `GameObject.Find("Settings Button")`/`"SettingsButton"`, which silently
+  does nothing if the real GameObject is named differently (logs a warning in the Console).
+
+## [2026-10-26] Changed — Difficulty Picker Re-Gated: Before the Game, Not Mid-Session
+
+Corrects the previous entry's flow per feedback: difficulty should be chosen as a gate right after
+picking "Find" in the task menu (Main Scene), with the scene transition only happening once a
+level is chosen — not accessed mid-session via a repurposed Lumiere button.
+
+### Changed
+
+- **`FindObjectDifficultyUI`** is now owned by `Lumier_MainController`, not `FindObjectTask`.
+  Gained an `OnDifficultyChosen` event, fired after a level button is tapped — the panel no longer
+  closes or starts anything itself, the caller decides.
+- **`Lumier_MainController.HandleTaskSelected(TaskType.Find)`** no longer starts the game inline —
+  it opens `findObjectDifficultyUI` and sets `OnDifficultyChosen` to close the panel and call a new
+  `StartFindObjectGame()` (the extracted GoTo()/Begin() logic that used to run directly in that
+  switch case).
+- **`FindObjectTask.Begin()`/`FinishSession()`**: reverted back to simply hiding/restoring the
+  Lumiere button for the session (undoing the previous entry's rebind-to-open-settings change) —
+  it has no settings-related role during a session anymore now that difficulty is chosen upfront.
+
+## [2026-10-25] Added — Settings UI: Find Object Demo Panel + General Accessibility Panel (Items 6 & 7)
+
+### Added
+
+- **`FindObjectDifficultyUI.cs`**: Easy/Medium/Hard picker for Find Object, with a live readout of
+  what the level changes (wrong-taps-before-hint, story length, vocabulary guidance) — shown in
+  plain sight, not buried in the Inspector, since this is meant for a presenter to demonstrate
+  live. Writes to `FindObjectDifficultyManager`.
+- **`AccessibilitySettings.cs`**: static, PlayerPrefs-persisted font size / text color / panel
+  background color, with an `OnChanged` event. Unlike `FindObjectDifficultyManager` (which resets
+  every launch by design), this is meant to be a remembered player preference.
+- **`AccessibilitySettingsUI.cs`**: swatch-based color pickers + a font-size stepper (deliberately
+  not a full HSV picker — kept simple per request).
+
+### Changed
+
+- **Lumiere button repurposed during an active Find Object session, not hidden**: reverts the
+  earlier "hide the Lumiere button for the session" behavior. `FindObjectTask.Begin()` now rebinds
+  the button's `onClick` (`RemoveAllListeners()` first — defensively clears whichever listener
+  `Lumier_MainController.Start()` already wired, regardless of which of the two `Start()`/`Begin()`
+  calls happens to run first) to open `FindObjectDifficultyUI` instead of the main task menu, which
+  has no use mid-task anyway.
+- **The scene's existing gear-icon Settings button repurposed**: was wired to `UIManager.BackToMenu()`
+  (load the Main Menu scene); `Lumier_MainController.Awake()` now auto-adds `AccessibilitySettingsUI`
+  and rebinds that button to open it instead. New `Lumier_MainController.settingsButton` Inspector
+  field — assign the existing gear button there.
+- **`SpeechBubbleUI`** applies `AccessibilitySettings` (font size, text color, panel background) to
+  its body/helper text and both panels at build time, and live (via `OnEnable`-subscribed
+  `OnChanged`) while a bubble is on screen — a change made through the settings panel shows up
+  immediately, not just on the next session.
+
+### Notes
+
+- `AccessibilitySettingsUI`'s gear-button rebind falls back to `GameObject.Find("Settings Button")`/
+  `"SettingsButton"` if `settingsButton` is left unassigned — rename the fallback in code if the
+  actual GameObject is named differently and assignment is skipped.
+
+## [2026-10-24] Added — Difficulty Levels (Item 3 of the Roadmap)
+
+### Added
+
+- **`FindObjectDifficultyManager.cs`**: static singleton holding the current `FindObjectDifficulty`
+  (Easy/Medium/Hard, starts at Medium, not persisted) and a per-level `FindObjectDifficultySettings`
+  table (`wrongAttemptsForHint`, `maxStoryLines`, `vocabularyGuidance`). Deliberately not a
+  ScriptableObject asset — the shared config needs to be changeable live by a presenter during a
+  demo (roadmap item 6), not authored once at design time.
+
+### Changed
+
+- **`FindObjectTask`'s fixed `wrongAttemptsForHint` Inspector field removed** — the hint button's
+  wrong-tap threshold now reads `FindObjectDifficultyManager.CurrentSettings.wrongAttemptsForHint`
+  live, so changing difficulty actually changes behavior immediately, mid-session even.
+
+### Notes
+
+- `maxStoryLines`/`vocabularyGuidance` exist in the settings table but nothing reads them yet —
+  that's roadmap item 4 (prompt revision), next.
+
+## [2026-10-23] Fix — Pool Disk Cache Silently Reused Stale Pre-Voice-Mapping Audio
+
+### Fixed
+
+- **"No change in voices" after adding per-character voice selection**: `FindObjectSessionPool`
+  loads up to `TargetPoolSize` (2) previously-saved sessions from disk before generating anything
+  new, and only regenerates a slot once it's actually consumed — so the 2 sessions already
+  persisted on disk from before the voice-mapping change kept getting replayed verbatim (old
+  default voice baked into their audio) for exactly 2 play-throughs, long enough to look like the
+  feature just wasn't working at all, before a 3rd attempt would have finally hit freshly
+  generated (and correctly voiced) audio.
+- Added `PersistedSession.schemaVersion` (`CurrentSchemaVersion = 2`, bumped for this change) —
+  loading a session persisted under an older version now treats it the same as a corrupt/
+  incomplete one: discarded and regenerated, rather than silently reused. This is a general
+  safety net, not specific to voice — bump `CurrentSchemaVersion` for any future change that
+  affects how a saved session's audio/content should come out.
+
+## [2026-10-22] Added — Per-Character TTS Voice (Item 2 of the Roadmap)
+
+### Added
+
+- **`CharacterVoiceMap.cs`** (`Assets/Scripts/OpenAI/`): maps `CharacterProfile.ageRange`+`gender`
+  to an OpenAI `Voice` and `creatureType` to a pitch multiplier. Single place to retune either
+  table — OpenAI doesn't officially label its voices by age/gender, so these are best-effort,
+  subjective pairings.
+- **`OpenAITTSManager`/`TTSManager`**: `Speak()`, `SynthesizeAsync()`/`PreSynthesizeAsync()`, and
+  `PlayClip()` all gained optional `voiceOverride`/`pitch` parameters (default `null`/`1f`,
+  fully backward compatible with existing single-argument callers). Voice is baked into the
+  synthesized audio at request time; pitch is applied at playback via `AudioSource.pitch` instead,
+  since it has to apply the same way whether the clip came from a live call or a pre-synthesized
+  one from the pool.
+- **`FindObjectSessionPool.GenerateAsync()`** now resolves the session's voice via
+  `CharacterVoiceMap.GetVoice()` once and passes it into every per-line `PreSynthesizeAsync()`
+  call, so the pooled story audio already sounds like the character.
+- **`SpeechBubbleUI.SetVoice(Voice, float)`**: called once by `FindObjectTask` right after
+  `SpawnBubble()` (`CharacterVoiceMap.GetVoice/GetPitch(CurrentProfile)`), stored for the bubble's
+  lifetime and threaded through every subsequent `Speak()`/`PlayClip()` call it makes — including
+  wrong-guess/hint/success follow-ups and pre-recorded filler playback — so the character's voice
+  stays consistent for the whole session, not just the initial pooled story.
+
+## [2026-10-21] Added — Character Identity Metadata (Age/Gender/Creature Type)
+
+First of a 7-item roadmap (see `LUMIERE_PROJECT_DOCS.md` §17.2): character identity → voice
+selection, difficulty levels, prompt revision, continuous play, a demo config panel, and an
+accessibility settings page. This entry covers item 1 only.
+
+### Added
+
+- **`CharacterProfile` gained identity fields**: `ageRange` (`CharacterAgeRange`: Child/Teen/
+  Adult/Senior), `gender` (`CharacterGender`: Unspecified/Male/Female), `creatureType`
+  (`CreatureType`: Human/Cat/Dog/OtherAnimal) + `creatureDetail` (free text, used only for
+  OtherAnimal, e.g. "rabbit"). `CharacterProfile.CreatureLabel` returns `creatureDetail` when set
+  and creatureType is OtherAnimal, else the enum name.
+- **`KitchenFindGame.DescribeCharacterIdentity()`**: builds a short descriptor (e.g. "Senior Female
+  Human", "Child Dog") now included in `BuildInitialMessages()`'s prompt as part of the character
+  line, so the AI's writing already reflects who the character actually is — ahead of the full
+  prompt revision (roadmap item 4).
+- **`CharacterRegistryTools.GuessCreatureType()`**: `Create`/`Refresh Character Registry` now
+  auto-guesses `creatureType` from whichever Animator state-manager component
+  (`CatStateManager`/`AnimalStateManager`) is present on each NPC — a starting point, not a
+  substitute for manually refining it (can't distinguish a dog from any other
+  `AnimalStateManager`-driven creature on its own).
+
+### Notes
+
+- Voice selection driven by this metadata (roadmap item 2) is not implemented yet — these fields
+  exist but nothing reads them for TTS purposes so far.
+
 ## [2026-10-20] Fix — Corrected Button Mixup: Hint Button (Not Replay) Moved to Nav Bar
 
 ### Changed

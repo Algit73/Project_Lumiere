@@ -123,6 +123,17 @@ public class SceneTransitionManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Like <see cref="ConsumePendingTask"/> but leaves the task pending — lets several task
+    /// components in the same Focus Scene each check whether the pending task is theirs, without
+    /// the first one to look swallowing a task that belongs to another.
+    /// </summary>
+    public bool PeekPendingTask(out TaskType task)
+    {
+        task = _pendingTask;
+        return _hasPendingTask;
+    }
+
+    /// <summary>
     /// Saves (or updates) the AR anchor pose without triggering a scene load.
     /// Call this whenever the user repositions the AR content.
     /// </summary>

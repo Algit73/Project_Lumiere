@@ -1,6 +1,7 @@
 // TTSManager.cs
 
 using System.Threading.Tasks;
+using OpenAI;
 using UnityEngine;
 
 public class TTSManager : MonoBehaviour
@@ -69,7 +70,9 @@ public class TTSManager : MonoBehaviour
     }
 
     // Public method to trigger speech
-    public void Speak(string dialogue)
+    /// <param name="voiceOverride">Per-character voice (see <see cref="CharacterVoiceMap"/>) — null uses the provider's configured default.</param>
+    /// <param name="pitch">Applied at playback — used to give non-human characters an animal-ish voice.</param>
+    public void Speak(string dialogue, Voice voiceOverride = null, float pitch = 1f)
     {
         if (string.IsNullOrWhiteSpace(dialogue))
             return;
@@ -80,13 +83,13 @@ public class TTSManager : MonoBehaviour
         var openAi = GetComponent<OpenAITTSManager>();
         if (openAi != null)
         {
-            openAi.Speak(dialogue);
+            openAi.Speak(dialogue, voiceOverride, pitch);
             return;
         }
 
         if (openAiTts != null)
         {
-            openAiTts.Speak(dialogue);
+            openAiTts.Speak(dialogue, voiceOverride, pitch);
             return;
         }
 
@@ -94,7 +97,8 @@ public class TTSManager : MonoBehaviour
     }
 
     /// <summary>Synthesizes speech WITHOUT playing it — used by <see cref="FindObjectSessionPool"/> to pre-warm audio in the background.</summary>
-    public async Task<(AudioClip clip, string cachePath)> PreSynthesizeAsync(string text)
+    /// <param name="voiceOverride">Per-character voice (see <see cref="CharacterVoiceMap"/>) — null uses the provider's configured default.</param>
+    public async Task<(AudioClip clip, string cachePath)> PreSynthesizeAsync(string text, Voice voiceOverride = null)
     {
         if (openAiTts == null) CacheProviders();
         var openAi = GetComponent<OpenAITTSManager>() ?? openAiTts;
@@ -103,16 +107,17 @@ public class TTSManager : MonoBehaviour
             Debug.LogWarning("TTSManager: OpenAITTSManager not found. Cannot pre-synthesize.");
             return (null, null);
         }
-        return await openAi.SynthesizeAsync(text);
+        return await openAi.SynthesizeAsync(text, voiceOverride);
     }
 
     /// <summary>Plays a previously synthesized clip (e.g. from <see cref="PreSynthesizeAsync"/>) instead of making a live TTS request.</summary>
-    public void PlayClip(AudioClip clip)
+    /// <param name="pitch">Applied at playback — used to give non-human characters an animal-ish voice.</param>
+    public void PlayClip(AudioClip clip, float pitch = 1f)
     {
         if (clip == null) return;
         if (openAiTts == null) CacheProviders();
         var openAi = GetComponent<OpenAITTSManager>() ?? openAiTts;
-        openAi?.PlayClip(clip);
+        openAi?.PlayClip(clip, pitch);
     }
 
     private void CacheProviders()

@@ -1,3 +1,6 @@
+using System.Collections;
+using System.Collections.Generic;
+using OpenAI;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -60,6 +63,29 @@ public class SpeechBubbleUI : MonoBehaviour
     private float panelHeight;
     private float topMargin;
 
+    [Header("Story Keywords (\"Keywords\" label + pill chips along the very bottom of the bubble)")]
+    [Tooltip("Gap between ControlsRow (speed slider) and the keywords block below it, as a " +
+             "fraction of screen height.")]
+    [SerializeField, Range(0f, 0.05f)] private float keywordsTopGapFrac = 0.018f;
+    private float keywordsTopGap;
+    [Tooltip("Height reserved for the \"Keywords\" label, as a fraction of screen height.")]
+    [SerializeField, Range(0f, 0.05f)] private float keywordsLabelHeightFrac = 0.024f;
+    private float keywordsLabelHeight;
+    [Tooltip("Height reserved for the chip row itself, as a fraction of screen height — added on " +
+             "top of panelHeightFrac, not taken out of it, so existing layout proportions don't " +
+             "shift. Sized for comfortably-sized chip text + padding, not a thin caption strip.")]
+    [SerializeField, Range(0f, 0.1f)] private float keywordsRowHeightFrac = 0.055f;
+    private float keywordsRowHeight;
+    // Total vertical space the whole keywords block (gap + label + chip row) reserves at the
+    // bottom of the panel — computed once in Awake(), read again in BuildHierarchy().
+    private float keywordsBlockHeight;
+    [SerializeField] private TextMeshProUGUI _keywordsLabel;
+    // The row is just a HorizontalLayoutGroup container — one "Chip" child (rounded-rect Image +
+    // TMP text) per keyword, built fresh each time ShowKeywords() runs, since the keyword count/
+    // text is only known at runtime. See BuildKeywordChip()/GetOrCreateChipSprite().
+    [SerializeField] private GameObject _keywordsRowContainer;
+    private static Sprite _chipSprite;
+
     [Header("Appearance")]
     [SerializeField] private Color panelColor   = new Color(0.08f, 0.08f, 0.14f, 0.93f);
 
@@ -83,6 +109,14 @@ public class SpeechBubbleUI : MonoBehaviour
     private float helperPanelGap;
     private float helperPanelHeight;
 
+    // "Thinking…" indicator — a small glowing icon + label, matching the same glow style used on
+    // the Lumiere button/hint button (SinusoidalGlowEffect) — shown ONLY while waiting: once a
+    // stitched filler finishes playing but the real API response still hasn't arrived, so there's
+    // never a silent dead gap with nothing on screen. Hidden the rest of the time.
+    private GameObject          _thinkingIndicatorGO;
+    private SinusoidalGlowEffect _thinkingGlow;
+    private Coroutine           _fillerCoroutine;
+
     [Header("Character Face PiP (hosted here so it positions relative to the bubble, fraction of screen size)")]
     [Tooltip("Gap between the bubble panel's left edge and the face PiP, as a fraction of screen width.")]
     [SerializeField, Range(0f, 0.1f)] private float facePiPGapFrac = 0.012f;
@@ -102,6 +136,13 @@ public class SpeechBubbleUI : MonoBehaviour
     private DialogueLine _currentLine;
     private AudioSource  _fillerAudioSource;
     private bool         _skipTtsForCurrentLine;
+
+    // Set once via SetVoice() right after spawn (FindObjectTask.SpawnBubble()), from the current
+    // session's CharacterProfile (CharacterVoiceMap) — carried through every Speak()/PlayClip()
+    // call this bubble makes so the whole session (story, wrong-guess/hint/success follow-ups,
+    // fillers) consistently sounds like the same character instead of a fixed default voice.
+    private Voice _voice;
+    private float _pitch = 1f;
 
     // ── Unity ──────────────────────────────────────────────────────────────────
 
@@ -131,7 +172,14 @@ public class SpeechBubbleUI : MonoBehaviour
         }
 
         panelWidth  = Screen.width  * panelWidthFrac;
-        panelHeight = Screen.height * panelHeightFrac;
+        keywordsTopGap     = Screen.height * keywordsTopGapFrac;
+        keywordsLabelHeight = Screen.height * keywordsLabelHeightFrac;
+        keywordsRowHeight  = Screen.height * keywordsRowHeightFrac;
+        keywordsBlockHeight = keywordsTopGap + keywordsLabelHeight + keywordsRowHeight;
+        // The keywords block (gap + label + chip row) extends the panel's total height rather than
+        // eating into existing content space — everything downstream (helper panel position, etc.)
+        // reads panelHeight, so it picks up the extra room automatically.
+        panelHeight = Screen.height * panelHeightFrac + keywordsBlockHeight;
         // When hosted inside the shared stack, the stack container itself already provides the
         // gap from the screen edge (it's anchored near the top) — applying topMargin again here
         // on top of that would just add redundant extra space above the bubble.
@@ -157,8 +205,64 @@ public class SpeechBubbleUI : MonoBehaviour
             Debug.Log("[SpeechBubbleUI] Using wired/prefab hierarchy.");
         }
 
+        // Built unconditionally here, not inside BuildHierarchy() — that method only runs on the
+        // code-built path, which would silently leave the prefab path with no thinking indicator
+        // at all (ShowThinkingIndicator() no-ops when _thinkingIndicatorGO is null).
+        if (_thinkingIndicatorGO == null && _helperPanel != null)
+            BuildThinkingIndicator(_helperPanel.transform);
+
         WireListeners();
+        ApplyAccessibilitySettings();
         gameObject.SetActive(false);
+    }
+
+    private void OnEnable()  => AccessibilitySettings.OnChanged += ApplyAccessibilitySettings;
+    private void OnDisable() => AccessibilitySettings.OnChanged -= ApplyAccessibilitySettings;
+
+    /// <summary>
+    /// Applies the player's general display preferences (font size, dialogue text color, panel
+    /// background color — see AccessibilitySettingsUI) to this bubble. Called once at build time
+    /// and again live whenever a setting changes while this bubble is on screen.
+    /// </summary>
+    private void ApplyAccessibilitySettings()
+    {
+        float baseSize = AccessibilitySettings.FontSize;
+        if (_bodyText != null)
+        {
+            _bodyText.fontSize = baseSize;
+            _bodyText.color    = AccessibilitySettings.TextColor;
+        }
+        if (_helperText != null)
+        {
+            _helperText.fontSize = Mathf.Max(AccessibilitySettings.MinFontSize, baseSize - 1f);
+            _helperText.color    = AccessibilitySettings.TextColor;
+        }
+        if (_speakerLabel != null)
+            _speakerLabel.fontSize = baseSize + 2f;
+        if (_keywordsLabel != null)
+            _keywordsLabel.color = AccessibilitySettings.TextColor;
+        // Keyword chips are rebuilt fresh each ShowKeywords() call (count/text only known at
+        // runtime), so there's nothing to restyle here if none exist yet — ShowKeywords() applies
+        // the same sizing when it (re)builds them. If chips already exist (settings changed while
+        // the bubble is up), restyle their text in place so it updates live.
+        if (_keywordsRowContainer != null)
+        {
+            foreach (TextMeshProUGUI chipText in _keywordsRowContainer.GetComponentsInChildren<TextMeshProUGUI>())
+                chipText.fontSize = baseSize;
+        }
+
+        Color bg = AccessibilitySettings.BackgroundColor;
+        Transform panel = transform.Find("BubblePanel");
+        if (panel != null)
+        {
+            Image img = panel.GetComponent<Image>();
+            if (img != null) img.color = bg;
+        }
+        if (_helperPanel != null)
+        {
+            Image img = _helperPanel.GetComponent<Image>();
+            if (img != null) img.color = bg;
+        }
     }
 
     // ── Public API ─────────────────────────────────────────────────────────────
@@ -194,9 +298,124 @@ public class SpeechBubbleUI : MonoBehaviour
         {
             EnsureFillerAudioSource();
             _fillerAudioSource.Stop();
+            _fillerAudioSource.pitch = _pitch;
             _fillerAudioSource.clip = filler.clip;
             _fillerAudioSource.Play();
         }
+    }
+
+    /// <summary>
+    /// Shows the story's keywords as individual rounded pill/chip tags along the very bottom of
+    /// the bubble panel — a quick reminder of what/why while the player searches, without needing
+    /// to re-read the whole story. Called once by FindObjectTask.EnterGuessingPhase() ("Look
+    /// Around" tapped), not any earlier. No-ops if there's nothing to show (e.g. the pool's
+    /// fallback story has none). Rebuilds the chips from scratch each call.
+    /// </summary>
+    public void ShowKeywords(List<string> keywords)
+    {
+        if (_keywordsRowContainer == null)
+        {
+            Debug.LogWarning("[SpeechBubbleUI] ShowKeywords() called but _keywordsRowContainer is " +
+                              "null — KeywordsRow was never built/wired (likely using a hand-" +
+                              "authored speechBubblePrefab that predates this feature).");
+            return;
+        }
+
+        // Clear any chips from a previous call (shouldn't normally happen within one session, but
+        // safe either way).
+        foreach (Transform child in _keywordsRowContainer.transform)
+            Destroy(child.gameObject);
+
+        bool hasKeywords = keywords != null && keywords.Count > 0;
+        if (_keywordsLabel != null) _keywordsLabel.gameObject.SetActive(hasKeywords);
+        if (!hasKeywords) return;
+
+        foreach (string keyword in keywords)
+            BuildKeywordChip(keyword);
+
+        // Each chip's own size is already set synchronously in BuildKeywordChip() (measured
+        // directly, not via ContentSizeFitter), but the row's HorizontalLayoutGroup still needs an
+        // explicit forced pass to actually POSITION them using those sizes — like ContentSizeFitter,
+        // it normally resolves via Unity's layout rebuild pass, which doesn't run mid-frame on its
+        // own for content built purely in script. Without this, children stay stacked at their
+        // default position until the automatic pass eventually catches up.
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_keywordsRowContainer.GetComponent<RectTransform>());
+    }
+
+    /// <summary>One rounded pill: a sliced-sprite Image sized to its own text — measured directly
+    /// via TMP_Text.GetPreferredValues() and applied to sizeDelta immediately, rather than via
+    /// ContentSizeFitter. ContentSizeFitter reads the text's preferred size through TMP's own
+    /// internal mesh/geometry, which (like the layout rebuild pass itself) doesn't reliably
+    /// recalculate synchronously for text set purely in script within one frame — confirmed: chips
+    /// stayed collapsed near-zero (just the sprite's corner radius) even after forcing a layout
+    /// rebuild. GetPreferredValues() measures the given string directly, with no such dependency.</summary>
+    private void BuildKeywordChip(string text)
+    {
+        GameObject chipGO = new GameObject("Chip", typeof(RectTransform));
+        RectTransform chipRT = (RectTransform)chipGO.transform;
+        chipRT.SetParent(_keywordsRowContainer.transform, false);
+
+        Image chipImg = chipGO.AddComponent<Image>();
+        chipImg.sprite = GetOrCreateChipSprite();
+        chipImg.type   = Image.Type.Sliced;
+        // Fixed accent, not tied to AccessibilitySettings — chips read as self-contained "tags"
+        // regardless of whatever panel/text colors the player has picked, same reasoning a badge/
+        // tag component in any UI kit uses a color independent of the surrounding theme.
+        chipImg.color  = new Color(0.25f, 0.35f, 0.5f, 0.88f);
+
+        GameObject textGO = MakeChild("Text", chipGO.transform);
+        RectTransform textRT = textGO.GetComponent<RectTransform>();
+        textRT.anchorMin = Vector2.zero;
+        textRT.anchorMax = Vector2.one;
+        Vector2 padding = new Vector2(12f, 5f); // the chip's "pill" margin around the text
+        textRT.offsetMin = padding;
+        textRT.offsetMax = -padding;
+
+        TextMeshProUGUI tmp = textGO.AddComponent<TextMeshProUGUI>();
+        tmp.fontSize            = AccessibilitySettings.FontSize;
+        tmp.fontStyle           = FontStyles.Normal;
+        tmp.color               = Color.white;
+        tmp.alignment           = TextAlignmentOptions.Center;
+        tmp.enableWordWrapping  = false;
+        tmp.overflowMode        = TextOverflowModes.Overflow;
+        tmp.text                = text;
+
+        Vector2 textSize = tmp.GetPreferredValues(text, 0f, 0f);
+        chipRT.sizeDelta = textSize + padding * 2f;
+    }
+
+    /// <summary>
+    /// A small procedurally-generated rounded-rect sprite, 9-sliced so it stays a consistent
+    /// corner radius at any size — used as every keyword chip's background. Generated once and
+    /// cached (static — shared across every SpeechBubbleUI instance/session) rather than relying
+    /// on a hand-authored sprite asset or the Custom/RoundedUI shader (deliberately avoided
+    /// elsewhere in this file — see the BubblePanel/HelperPanel comments on why).
+    /// </summary>
+    internal static Sprite GetOrCreateChipSprite()
+    {
+        if (_chipSprite != null) return _chipSprite;
+
+        const int size = 32;
+        const int radius = 12;
+        var tex = new Texture2D(size, size, TextureFormat.ARGB32, false) { filterMode = FilterMode.Bilinear };
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                float dx = Mathf.Max(radius - px, 0f, px - (size - radius));
+                float dy = Mathf.Max(radius - py, 0f, py - (size - radius));
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float alpha = Mathf.Clamp01(radius - dist + 0.5f); // ~1px soft anti-aliased edge
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+            }
+        }
+        tex.Apply();
+
+        _chipSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f,
+            0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+        return _chipSprite;
     }
 
     /// <summary>
@@ -208,19 +427,25 @@ public class SpeechBubbleUI : MonoBehaviour
     {
         if (_helperPanel == null || _helperText == null) return;
 
+        // The real response has arrived — stop any still-playing/still-waiting filler state so it
+        // can't talk over or get overwritten mid-sentence by this.
+        StopFillerAndThinking();
+
         _helperPanel.SetActive(true);
         _helperText.text = line.text;
 
         if (line.clip != null)
-            TTSManager.Manager.PlayClip(line.clip);
+            TTSManager.Manager.PlayClip(line.clip, _pitch);
         else if (!string.IsNullOrWhiteSpace(line.text))
-            TTSManager.Manager.Speak(line.text);
+            TTSManager.Manager.Speak(line.text, _voice, _pitch);
     }
 
     /// <summary>Shows a hardcoded filler line instantly in the helper panel, playing its pre-recorded <see cref="AudioClip"/> (no live TTS wait).</summary>
     public void ShowHelperFiller(FillerEntry filler)
     {
         if (filler == null || _helperPanel == null || _helperText == null) return;
+
+        StopFillerAndThinking();
 
         _helperPanel.SetActive(true);
         _helperText.text = filler.text;
@@ -229,14 +454,79 @@ public class SpeechBubbleUI : MonoBehaviour
         {
             EnsureHelperAudioSource();
             _helperAudioSource.Stop();
+            _helperAudioSource.pitch = _pitch;
             _helperAudioSource.clip = filler.clip;
             _helperAudioSource.Play();
         }
     }
 
+    /// <summary>
+    /// Plays <paramref name="phrases"/> (one per FillerPhraseSet part — see FillerPhraseBankSO)
+    /// back-to-back in this bubble's own voice, showing the combined text immediately. Once all
+    /// clips finish, if nothing else has taken over the helper panel by then, shows a "Thinking…"
+    /// indicator so there's never a silent gap between the filler ending and the real API response
+    /// arriving — unlike a single short filler line, which can finish well before that response
+    /// does and leave the screen looking stuck/broken.
+    /// </summary>
+    public void ShowHelperStitchedFiller(List<FillerPhrase> phrases)
+    {
+        if (phrases == null || phrases.Count == 0 || _helperPanel == null || _helperText == null) return;
+
+        StopFillerAndThinking();
+
+        _helperPanel.SetActive(true);
+        _helperText.text = string.Join("  ", phrases.ConvertAll(p => p.text));
+
+        EnsureHelperAudioSource();
+        _fillerCoroutine = StartCoroutine(PlayStitchedFillerRoutine(phrases));
+    }
+
+    private IEnumerator PlayStitchedFillerRoutine(List<FillerPhrase> phrases)
+    {
+        string voiceId = _voice?.Id;
+
+        foreach (FillerPhrase phrase in phrases)
+        {
+            AudioClip clip = phrase.GetClip(voiceId);
+            if (clip == null) continue;
+
+            _helperAudioSource.Stop();
+            _helperAudioSource.pitch = _pitch;
+            _helperAudioSource.clip = clip;
+            _helperAudioSource.Play();
+
+            // Wait out the clip's actual playback length rather than isPlaying — pitch > 1 shortens
+            // real playback time below clip.length, but isPlaying still reads true/false correctly
+            // either way, so this is just the simplest accurate wait.
+            yield return new WaitWhile(() => _helperAudioSource != null && _helperAudioSource.isPlaying);
+        }
+
+        _fillerCoroutine = null;
+        ShowThinkingIndicator();
+    }
+
+    /// <summary>Shows the glowing "Thinking…" indicator — called once the stitched filler finishes
+    /// playing but the real response hasn't arrived yet.</summary>
+    private void ShowThinkingIndicator()
+    {
+        if (_thinkingIndicatorGO == null) return;
+        _thinkingIndicatorGO.SetActive(true);
+        _thinkingGlow?.StartGlow();
+    }
+
+    /// <summary>Stops any in-progress stitched filler playback and/or the "Thinking…" indicator —
+    /// called whenever something else is about to take over the helper panel.</summary>
+    private void StopFillerAndThinking()
+    {
+        if (_fillerCoroutine != null) { StopCoroutine(_fillerCoroutine); _fillerCoroutine = null; }
+        _thinkingGlow?.StopGlow();
+        if (_thinkingIndicatorGO != null) _thinkingIndicatorGO.SetActive(false);
+    }
+
     /// <summary>Hides the helper panel and clears its text.</summary>
     public void HideHelper()
     {
+        StopFillerAndThinking();
         if (_helperText != null) _helperText.text = "";
         if (_helperPanel != null) _helperPanel.SetActive(false);
     }
@@ -263,6 +553,16 @@ public class SpeechBubbleUI : MonoBehaviour
 
     public void Hide() => gameObject.SetActive(false);
 
+    /// <summary>
+    /// Sets the voice/pitch this bubble speaks with for the rest of its lifetime — call once right
+    /// after spawning, before the first <see cref="Show"/>. See <see cref="CharacterVoiceMap"/>.
+    /// </summary>
+    public void SetVoice(Voice voice, float pitch)
+    {
+        _voice = voice;
+        _pitch = pitch;
+    }
+
     // ── Private helpers ────────────────────────────────────────────────────────
 
     private void SpeakCurrentLine()
@@ -272,12 +572,12 @@ public class SpeechBubbleUI : MonoBehaviour
         if (_currentLine.clip != null)
         {
             // Pre-synthesized by FindObjectSessionPool — play instantly, no live TTS call.
-            TTSManager.Manager.PlayClip(_currentLine.clip);
+            TTSManager.Manager.PlayClip(_currentLine.clip, _pitch);
             return;
         }
 
         if (!string.IsNullOrWhiteSpace(_currentLine.text))
-            TTSManager.Manager.Speak(_currentLine.text);
+            TTSManager.Manager.Speak(_currentLine.text, _voice, _pitch);
     }
 
     private void EnsureFillerAudioSource()
@@ -381,6 +681,16 @@ public class SpeechBubbleUI : MonoBehaviour
             var t = panel.Find("ExitButton");
             if (t != null) _exitButton = t.GetComponent<Button>();
         }
+        if (_keywordsRowContainer == null)
+        {
+            var t = panel.Find("KeywordsRow");
+            if (t != null) _keywordsRowContainer = t.gameObject;
+        }
+        if (_keywordsLabel == null)
+        {
+            var t = panel.Find("KeywordsLabel");
+            if (t != null) _keywordsLabel = t.GetComponent<TextMeshProUGUI>();
+        }
 
         if (_helperPanel == null)
         {
@@ -437,7 +747,9 @@ public class SpeechBubbleUI : MonoBehaviour
         RectTransform bodyRT = bodyGO.GetComponent<RectTransform>();
         bodyRT.anchorMin = new Vector2(0f, 0f);
         bodyRT.anchorMax = new Vector2(1f, 1f);
-        bodyRT.offsetMin = new Vector2(14f, 54f);
+        // +keywordsBlockHeight: leaves room for the keywords label+chip row below ControlsRow
+        // without overlapping it.
+        bodyRT.offsetMin = new Vector2(14f, 54f + keywordsBlockHeight);
         bodyRT.offsetMax = new Vector2(-14f, -48f);
 
         _bodyText                    = bodyGO.AddComponent<TextMeshProUGUI>();
@@ -479,12 +791,14 @@ public class SpeechBubbleUI : MonoBehaviour
         // DialogueNavigationUI's bottom bar, centered between the ◀ ▶ story arrows.
 
         // ── Controls row ───────────────────────────────────────────────────────
+        // Shifted up by keywordsBlockHeight to make room for the keywords label+chip row below it
+        // (built further down, once panelGO's children are all in place).
         GameObject rowGO = MakeChild("ControlsRow", panelGO.transform);
         RectTransform rowRT = rowGO.GetComponent<RectTransform>();
         rowRT.anchorMin        = new Vector2(0f, 0f);
         rowRT.anchorMax        = new Vector2(1f, 0f);
         rowRT.pivot            = new Vector2(0.5f, 0f);
-        rowRT.anchoredPosition = new Vector2(0f, 10f);
+        rowRT.anchoredPosition = new Vector2(0f, 10f + keywordsBlockHeight);
         rowRT.sizeDelta        = new Vector2(-20f, 42f);
 
         HorizontalLayoutGroup hlg = rowGO.AddComponent<HorizontalLayoutGroup>();
@@ -527,6 +841,46 @@ public class SpeechBubbleUI : MonoBehaviour
         spdTMP.color     = new Color(0.7f, 0.7f, 0.7f);
         spdTMP.alignment = TextAlignmentOptions.MidlineLeft;
 
+        // ── Keywords block (very bottom of the panel, below ControlsRow) ────────
+        // "Keywords" label, then the chip row beneath it. Both empty/inactive-looking until
+        // ShowKeywords() builds chips (BuildKeywordChip()) and shows the label — nothing to show
+        // = no chips + hidden label, so no separate container-level show/hide toggle is needed
+        // beyond that.
+        GameObject keywordsLabelGO = MakeChild("KeywordsLabel", panelGO.transform);
+        RectTransform keywordsLabelRT = keywordsLabelGO.GetComponent<RectTransform>();
+        keywordsLabelRT.anchorMin        = new Vector2(0f, 0f);
+        keywordsLabelRT.anchorMax        = new Vector2(1f, 0f);
+        keywordsLabelRT.pivot            = new Vector2(0.5f, 0f);
+        keywordsLabelRT.anchoredPosition = new Vector2(0f, 4f + keywordsRowHeight);
+        keywordsLabelRT.sizeDelta        = new Vector2(-20f, Mathf.Max(12f, keywordsLabelHeight));
+
+        _keywordsLabel              = keywordsLabelGO.AddComponent<TextMeshProUGUI>();
+        _keywordsLabel.text         = "Keywords";
+        _keywordsLabel.fontStyle    = FontStyles.Bold;
+        _keywordsLabel.alignment    = TextAlignmentOptions.Left;
+        _keywordsLabel.enableAutoSizing = true; // same reasoning as the old single-line approach — never silently vanish if the player's font size setting is large
+        _keywordsLabel.fontSizeMin  = 8f;
+        _keywordsLabel.fontSizeMax  = 16f;
+        keywordsLabelGO.SetActive(false); // shown by ShowKeywords(), alongside the chips
+
+        GameObject keywordsGO = MakeChild("KeywordsRow", panelGO.transform);
+        RectTransform keywordsRT = keywordsGO.GetComponent<RectTransform>();
+        keywordsRT.anchorMin        = new Vector2(0f, 0f);
+        keywordsRT.anchorMax        = new Vector2(1f, 0f);
+        keywordsRT.pivot            = new Vector2(0.5f, 0f);
+        keywordsRT.anchoredPosition = new Vector2(0f, 4f);
+        keywordsRT.sizeDelta        = new Vector2(-20f, Mathf.Max(14f, keywordsRowHeight - 4f));
+
+        HorizontalLayoutGroup keywordsHlg = keywordsGO.AddComponent<HorizontalLayoutGroup>();
+        keywordsHlg.childForceExpandWidth  = false;
+        keywordsHlg.childForceExpandHeight = false;
+        keywordsHlg.childControlWidth      = false; // each chip sizes itself directly — see BuildKeywordChip()
+        keywordsHlg.childControlHeight     = false;
+        keywordsHlg.spacing                = 8f;
+        keywordsHlg.childAlignment         = TextAnchor.MiddleLeft;
+
+        _keywordsRowContainer = keywordsGO;
+
         // ── Helper panel (sibling of BubblePanel, anchored directly below it) ───
         // Used for wrong-guess/hint text so it never overwrites the story still shown above.
         GameObject helperGO = MakeChild("HelperPanel", transform);
@@ -555,6 +909,47 @@ public class SpeechBubbleUI : MonoBehaviour
         _helperText.alignment              = TextAlignmentOptions.TopLeft;
         _helperText.enableWordWrapping     = true;
         _helperText.text                   = "";
+
+        BuildThinkingIndicator(helperGO.transform);
+    }
+
+    /// <summary>
+    /// Small glowing icon + "Thinking" label, bottom-right corner of the helper panel — same glow
+    /// style (SinusoidalGlowEffect) already used elsewhere (Lumiere button, hint button), shown
+    /// ONLY while actually waiting on a response, hidden the rest of the time. A self-contained
+    /// element here (not the real Lumiere button, which stays fully hidden all session) so this
+    /// doesn't depend on that button's own, separately-managed visibility/scene lifecycle.
+    /// </summary>
+    private void BuildThinkingIndicator(Transform parent)
+    {
+        _thinkingIndicatorGO = MakeChild("ThinkingIndicator", parent);
+        RectTransform rt = _thinkingIndicatorGO.GetComponent<RectTransform>();
+        rt.anchorMin        = new Vector2(1f, 0f);
+        rt.anchorMax        = new Vector2(1f, 0f);
+        rt.pivot            = new Vector2(1f, 0f);
+        rt.anchoredPosition = new Vector2(-10f, 6f);
+        rt.sizeDelta        = new Vector2(96f, 28f);
+
+        Image iconImg = _thinkingIndicatorGO.AddComponent<Image>();
+        iconImg.color = new Color(0.2f, 0.35f, 0.25f, 0.95f);
+        Button iconBtn = _thinkingIndicatorGO.AddComponent<Button>();
+        iconBtn.interactable = false; // purely a visual indicator, never clickable
+
+        GameObject lblGO = MakeChild("Label", _thinkingIndicatorGO.transform);
+        RectTransform lblRT = lblGO.GetComponent<RectTransform>();
+        lblRT.anchorMin = Vector2.zero; lblRT.anchorMax = Vector2.one;
+        lblRT.offsetMin = lblRT.offsetMax = Vector2.zero;
+        TextMeshProUGUI lblTmp = lblGO.AddComponent<TextMeshProUGUI>();
+        lblTmp.text      = "Thinking";
+        lblTmp.fontSize  = 12f;
+        lblTmp.fontStyle = FontStyles.Bold;
+        lblTmp.color     = Color.white;
+        lblTmp.alignment = TextAlignmentOptions.Center;
+
+        _thinkingGlow = _thinkingIndicatorGO.AddComponent<SinusoidalGlowEffect>();
+        _thinkingGlow.Initialize(iconBtn);
+
+        _thinkingIndicatorGO.SetActive(false);
     }
 
     private static Slider BuildSlider(GameObject parent)

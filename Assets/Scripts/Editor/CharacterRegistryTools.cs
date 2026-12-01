@@ -85,13 +85,27 @@ public static class CharacterRegistryTools
 
             registry.characters.Add(new CharacterProfile
             {
-                characterID = agent.characterID,
-                displayName = agent.characterID,
-                bio         = "",
-                lastUpdate  = ""
+                characterID  = agent.characterID,
+                displayName  = agent.characterID,
+                creatureType = GuessCreatureType(agent),
+                bio          = "",
+                lastUpdate   = ""
             });
             added++;
         }
         return added;
+    }
+
+    /// <summary>
+    /// Best-effort guess from which Animator state-manager component is present on the character —
+    /// a starting point to refine by hand, not a substitute for actually checking (e.g. it can't
+    /// distinguish a dog from any other <c>AnimalStateManager</c>-driven creature; pick a more
+    /// specific <see cref="CreatureType"/> and fill in <c>creatureDetail</c> for those).
+    /// </summary>
+    private static CreatureType GuessCreatureType(CharacterAgent agent)
+    {
+        if (agent.GetComponent<CatStateManager>() != null) return CreatureType.Cat;
+        if (agent.GetComponent<AnimalStateManager>() != null) return CreatureType.OtherAnimal;
+        return CreatureType.Human;
     }
 }

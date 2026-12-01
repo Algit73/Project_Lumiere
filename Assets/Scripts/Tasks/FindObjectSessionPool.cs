@@ -38,6 +38,11 @@ public class FindObjectPreparedSession
     public List<FindObjectPreparedLine>    Lines;
     public FindObjectSessionState          State;
 
+    /// <summary>Short keywords summarizing the story (character's reason, item traits, setting —
+    /// never the item's name), from the AI's initial response. Shown at the bottom of
+    /// SpeechBubbleUI once guessing starts — see FindObjectTask.EnterGuessingPhase().</summary>
+    public List<string>                    Keywords;
+
     /// <summary>Folder this session is (or will be) persisted under.</summary>
     public string FolderPath;
 }
@@ -171,6 +176,11 @@ public static class FindObjectSessionPool
 
             KitchenFindGame.ClueLinesResponse story = KitchenFindGame.ParseLinesResponse(json);
             session.CharacterLastUpdate = story.CharacterLastUpdate;
+            session.Keywords = story.Keywords;
+            Debug.Log(story.Keywords != null && story.Keywords.Count > 0
+                ? $"[FindObjectSessionPool] Keywords for '{session.Item?.DisplayName}': {string.Join(", ", story.Keywords)}"
+                : "[FindObjectSessionPool] AI response had no keywords (null or empty) — " +
+                  $"raw json: {json}");
             session.SpeakerName = !string.IsNullOrEmpty(session.Profile?.displayName)
                 ? session.Profile.displayName
                 : "Lumiere";
@@ -178,10 +188,18 @@ public static class FindObjectSessionPool
             session.State = FindObjectSessionState.GeneratingAudio;
             OnPoolChanged?.Invoke();
 
+            // Baked into the audio at synthesis time (unlike pitch, which is a playback property —
+            // see SpeechBubbleUI.SetVoice()) so the pooled story already sounds like this character.
+            OpenAI.Voice voice = CharacterVoiceMap.GetVoice(session.Profile);
+            Debug.Log($"[FindObjectSessionPool] '{session.Profile?.displayName ?? "(no profile)"}' " +
+                      $"(age={session.Profile?.ageRange}, gender={session.Profile?.gender}, " +
+                      $"creature={session.Profile?.creatureType}) -> voice '{voice.Id}', " +
+                      $"pitch {CharacterVoiceMap.GetPitch(session.Profile)}");
+
             var lines = new List<FindObjectPreparedLine>();
             foreach (string text in story.Lines)
             {
-                (AudioClip clip, string cachePath) = await TTSManager.Manager.PreSynthesizeAsync(text);
+                (AudioClip clip, string cachePath) = await TTSManager.Manager.PreSynthesizeAsync(text, voice);
                 lines.Add(new FindObjectPreparedLine { Text = text, Clip = clip, SourceCachePath = cachePath });
             }
             session.Lines = lines;
@@ -225,13 +243,27 @@ public static class FindObjectSessionPool
     [Serializable]
     private class PersistedSession
     {
+        public int schemaVersion;
         public string itemKey;
         public string characterId;
         public string characterLastUpdate;
         public string speakerName;
         public List<PersistedMessage> conversation;
         public List<PersistedLine> lines;
+        public List<string> keywords;
     }
+
+    /// <summary>
+    /// Bump whenever a change affects what a saved session's audio/content should look like (e.g.
+    /// the per-character voice mapping added in 2026-10-07) — a session persisted under an older
+    /// version is treated as stale and silently discarded/regenerated on next load instead of
+    /// being reused as-is. Without this, a code change like that one can go unnoticed for a long
+    /// time: the pool loads from disk first and only regenerates once the existing (now-outdated)
+    /// cached sessions are actually consumed, which can take several play-throughs to even reach.
+    /// Bumped to 3 for story keywords (2026-11-01) — an older session's story was never asked for
+    /// keywords, so it'd otherwise silently load with none.
+    /// </summary>
+    private const int CurrentSchemaVersion = 3;
 
     private static async Task PersistAsync(FindObjectPreparedSession session)
     {
@@ -241,10 +273,12 @@ public static class FindObjectSessionPool
 
             var meta = new PersistedSession
             {
+                schemaVersion        = CurrentSchemaVersion,
                 itemKey              = session.Item.Key,
                 characterId          = session.Profile?.characterID ?? "",
                 characterLastUpdate  = session.CharacterLastUpdate ?? "",
                 speakerName          = session.SpeakerName,
+                keywords             = session.Keywords,
                 conversation         = session.Conversation
                     .Select(m => new PersistedMessage { role = m.Role.ToString(), content = m.Content?.ToString() ?? "" })
                     .ToList(),
@@ -315,6 +349,8 @@ public static class FindObjectSessionPool
             string json = await File.ReadAllTextAsync(metaPath);
             PersistedSession meta = JsonConvert.DeserializeObject<PersistedSession>(json);
             if (meta?.lines == null || meta.lines.Count == 0) return null;
+            // Older sessions (saved before schemaVersion existed) deserialize this as 0 — also stale.
+            if (meta.schemaVersion != CurrentSchemaVersion) return null;
 
             var game = new KitchenFindGame();
             KitchenFindGame.KitchenGameItem item = game.GetItemByKey(meta.itemKey);
@@ -347,6 +383,7 @@ public static class FindObjectSessionPool
                 Conversation         = conversation,
                 CharacterLastUpdate  = meta.characterLastUpdate,
                 SpeakerName          = meta.speakerName,
+                Keywords             = meta.keywords,
                 Lines                = lines,
                 State                = FindObjectSessionState.Ready,
                 FolderPath           = dir

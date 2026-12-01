@@ -12,4 +12,48 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a4b161f78fc2d6140aba410e3e65b964, type: 3}
   m_Name: CharacterRegistry
   m_EditorClassIdentifier: 
-  characters: []
+  characters:
+  - characterID: 011
+    displayName: Thomas
+    ageRange: 1
+    gender: 1
+    creatureType: 0
+    creatureDetail: 
+    bio: A teenage, strudent boy, thirteen years old with brown hairs and a brown
+      T-shirt with a pair of jeans and pair of white shoes
+    lastUpdate: 
+  - characterID: 013
+    displayName: Victoria
+    ageRange: 2
+    gender: 2
+    creatureType: 0
+    creatureDetail: 
+    bio: An adult 40 years old woman, mother of Sophie and Thomas and wife of Charles
+      with a blue shirt and  black pants and gary shoes
+    lastUpdate: 
+  - characterID: 012
+    displayName: Sophie
+    ageRange: 1
+    gender: 2
+    creatureType: 0
+    creatureDetail: 
+    bio: A 15 years old teenage student girl with a yellow shirt and blue pants with
+      yellow shoes
+    lastUpdate: 
+  - characterID: 014
+    displayName: Charles
+    ageRange: 2
+    gender: 1
+    creatureType: 0
+    creatureDetail: 
+    bio: A 42 years old man, father of Sophie and Thomas and the husband of Vicotria
+      with black shirt and gray pants and orange shoes
+    lastUpdate: 
+  - characterID: 015
+    displayName: Cheddar
+    ageRange: 2
+    gender: 1
+    creatureType: 1
+    creatureDetail: 
+    bio: A grown orange cat with white feet and white muzzle
+    lastUpdate: 
