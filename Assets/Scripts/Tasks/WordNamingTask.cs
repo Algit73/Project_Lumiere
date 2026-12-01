@@ -69,6 +69,7 @@ public class WordNamingTask : MonoBehaviour
     public void Begin()
     {
         if (_active) return;
+        Debug.Log("[WordNamingTask] Begin()");
 
         _host = FindFirstObjectByType<FindObjectTask>();
         if (_host == null)
@@ -467,6 +468,7 @@ public static class WordNamingBootstrap
         if (SceneTransitionManager.Instance == null) return;
         if (!SceneTransitionManager.Instance.PeekPendingTask(out TaskType task) || task != TaskType.Name) return;
         if (Object.FindFirstObjectByType<WordNamingTask>() != null) return;
+        Debug.Log($"[WordNamingBootstrap] Scene '{scene.name}' loaded with a pending Name task — creating WordNamingTask.");
         new GameObject("WordNamingTask").AddComponent<WordNamingTask>();
     }
 }

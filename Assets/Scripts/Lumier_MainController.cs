@@ -171,6 +171,8 @@ public class Lumier_MainController : MonoBehaviour
         // Save the AR anchor pose (if an anchor controller exists) and switch to the 3D scene.
         // The task's component in the Focus Scene (FindObjectTask, or WordNamingTask via
         // WordNamingBootstrap) consumes the pending task and auto-calls Begin().
+        Debug.Log($"[Lumier_MainController] Starting focus-scene task {task} → scene '{dialogueSceneName}' " +
+                  $"(SceneTransitionManager {(SceneTransitionManager.Instance != null ? "found" : "MISSING")})");
         Pose anchorPose = default;
         bool hasAnchor  = false;
         var anchor = FindFirstObjectByType<ARSceneAnchorController>();
@@ -187,8 +189,16 @@ public class Lumier_MainController : MonoBehaviour
                 anchorPose, hasAnchor);
         else if (task == TaskType.Find)
             findObjectTask?.Begin(); // fallback: no transition manager (editor testing)
+        else if (task == TaskType.Name && FindFirstObjectByType<FindObjectTask>() != null)
+        {
+            // No transition manager (running the Focus Scene directly in the editor): start Word Naming in place.
+            var wordNaming = FindFirstObjectByType<WordNamingTask>();
+            if (wordNaming == null) wordNaming = new GameObject("WordNamingTask").AddComponent<WordNamingTask>();
+            wordNaming.Begin();
+        }
         else
-            Debug.LogWarning($"[Lumier_MainController] {task} needs a SceneTransitionManager to reach the Focus Scene.");
+            Debug.LogWarning($"[Lumier_MainController] {task} needs a SceneTransitionManager (start from XR_Home) " +
+                             "or a FindObjectTask in this scene to run.");
     }
 
     private void hide_lumiere_menu()
