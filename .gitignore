@@ -86,3 +86,5 @@ crashlytics-build.properties
 Assets/Scripts/OpenAI/OPENAI_KEY.txt
 Assets/Resources/OpenAIConfiguration.asset
 Assets/Resources/OpenAIConfiguration.asset.meta
+
+*.slnx
