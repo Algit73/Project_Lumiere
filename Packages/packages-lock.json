@@ -1,5 +1,12 @@
 {
   "dependencies": {
+    "com.cysharp.unitask": {
+      "version": "2.5.10",
+      "depth": 1,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://package.openupm.com"
+    },
     "com.lmnt.unity": {
       "version": "file:com.lmnt.unity",
       "depth": 0,
@@ -15,6 +22,16 @@
         "com.utilities.encoder.wav": "3.0.2",
         "com.utilities.rest": "5.1.1",
         "com.utilities.websockets": "2.0.0"
+      },
+      "url": "https://package.openupm.com"
+    },
+    "com.ponyudev.sherpa-onnx": {
+      "version": "0.2.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.cysharp.unitask": "2.5.10",
+        "com.unity.sharp-zip-lib": "1.4.1"
       },
       "url": "https://package.openupm.com"
     },
@@ -241,6 +258,13 @@
         "com.unity.render-pipelines.core": "17.3.0",
         "com.unity.searcher": "4.9.5"
       }
+    },
+    "com.unity.sharp-zip-lib": {
+      "version": "1.4.2",
+      "depth": 1,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://packages.unity.com"
     },
     "com.unity.test-framework": {
       "version": "1.6.0",

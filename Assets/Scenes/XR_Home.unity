@@ -13,7 +13,7 @@ OcclusionCullingSettings:
 --- !u!104 &2
 RenderSettings:
   m_ObjectHideFlags: 0
-  serializedVersion: 9
+  serializedVersion: 10
   m_Fog: 0
   m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   m_FogMode: 3
@@ -42,8 +42,8 @@ RenderSettings:
 --- !u!157 &3
 LightmapSettings:
   m_ObjectHideFlags: 0
-  serializedVersion: 12
-  m_GIWorkflowMode: 1
+  serializedVersion: 13
+  m_BakeOnSceneLoad: 0
   m_GISettings:
     serializedVersion: 2
     m_BounceScale: 1
@@ -66,9 +66,6 @@ LightmapSettings:
     m_LightmapParameters: {fileID: 0}
     m_LightmapsBakeMode: 1
     m_TextureCompression: 1
-    m_FinalGather: 0
-    m_FinalGatherFiltering: 1
-    m_FinalGatherRayCount: 256
     m_ReflectionCompression: 2
     m_MixedBakeMode: 2
     m_BakeBackend: 1
@@ -238,6 +235,14 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1389160399416714083, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: 'm_ActiveFontFeatures.Array.data[0]'
+      value: 1801810542
+      objectReference: {fileID: 0}
+    - target: {fileID: 1504953549602105368, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_StepOffset
+      value: 0.009169876
+      objectReference: {fileID: 0}
     - target: {fileID: 1593693701667099115, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_Name
       value: House_Main_Scene
@@ -281,6 +286,10 @@ PrefabInstance:
     - target: {fileID: 2097537496855369568, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2855061317538709360, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_StepOffset
+      value: 0.0183375
       objectReference: {fileID: 0}
     - target: {fileID: 2880797110416449308, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_LocalPosition.y
@@ -342,6 +351,26 @@ PrefabInstance:
       propertyPath: m_ConstrainProportionsScale
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 3674031390671295190, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: 'm_ActiveFontFeatures.Array.data[0]'
+      value: 1801810542
+      objectReference: {fileID: 0}
+    - target: {fileID: 3779489475417190724, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: 'm_ActiveFontFeatures.Array.data[0]'
+      value: 1801810542
+      objectReference: {fileID: 0}
+    - target: {fileID: 3823797468304943202, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_StepOffset
+      value: 0.023475
+      objectReference: {fileID: 0}
+    - target: {fileID: 3917468899472223002, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: 'm_ActiveFontFeatures.Array.data[0]'
+      value: 1801810542
+      objectReference: {fileID: 0}
+    - target: {fileID: 4303244602856352485, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: 'm_ActiveFontFeatures.Array.data[0]'
+      value: 1801810542
+      objectReference: {fileID: 0}
     - target: {fileID: 4783863110389496717, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_AnchorMax.x
       value: 0
@@ -353,6 +382,10 @@ PrefabInstance:
     - target: {fileID: 4783863110389496717, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_AnchorMin.x
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5022741108685175687, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: 'm_ActiveFontFeatures.Array.data[0]'
+      value: 1801810542
       objectReference: {fileID: 0}
     - target: {fileID: 6888291376709026648, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_LocalPosition.y
@@ -398,6 +431,10 @@ PrefabInstance:
       propertyPath: m_AnchorMax.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8090640376951826609, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: 'm_ActiveFontFeatures.Array.data[0]'
+      value: 1801810542
+      objectReference: {fileID: 0}
     - target: {fileID: 8224032153365580407, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -422,6 +459,10 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8493746190275195939, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_StepOffset
+      value: 0.018787501
+      objectReference: {fileID: 0}
     - target: {fileID: 8648129758784540757, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -438,9 +479,17 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8806251005658798632, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: 'm_ActiveFontFeatures.Array.data[0]'
+      value: 1801810542
+      objectReference: {fileID: 0}
     - target: {fileID: 8806701937125872952, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
       propertyPath: m_WalkSpeed
       value: 0.64
+      objectReference: {fileID: 0}
+    - target: {fileID: 9126016649278852626, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
+      propertyPath: m_StepOffset
+      value: 0.02025
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -620,6 +669,11 @@ MeshRenderer:
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
@@ -641,9 +695,11 @@ MeshRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!33 &879578057
 MeshFilter:
@@ -766,15 +822,14 @@ Light:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1061376873}
   m_Enabled: 1
-  serializedVersion: 10
+  serializedVersion: 12
   m_Type: 1
-  m_Shape: 0
   m_Color: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
   m_Intensity: 1
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
-  m_CookieSize: 10
+  m_CookieSize2D: {x: 10, y: 10}
   m_Shadows:
     m_Type: 2
     m_Resolution: -1
@@ -818,8 +873,12 @@ Light:
   m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
+  m_ForceVisible: 0
   m_ShadowRadius: 0
   m_ShadowAngle: 0
+  m_LightUnit: 1
+  m_LuxAtDistance: 1
+  m_EnableSpotReflector: 1
 --- !u!4 &1061376875
 Transform:
   m_ObjectHideFlags: 0
@@ -847,17 +906,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_Version: 3
   m_UsePipelineSettings: 1
   m_AdditionalLightsShadowResolutionTier: 2
-  m_LightLayerMask: 1
-  m_RenderingLayers: 1
   m_CustomShadowLayers: 0
-  m_ShadowLayerMask: 1
-  m_ShadowRenderingLayers: 1
   m_LightCookieSize: {x: 1, y: 1}
   m_LightCookieOffset: {x: 0, y: 0}
   m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1264212559
 GameObject:
   m_ObjectHideFlags: 0
@@ -904,6 +969,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fa17d122634046b4a8e23048891fafc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  <trackablesChanged>k__BackingField:
+    m_PersistentCalls:
+      m_Calls: []
   m_RaycastPrefab: {fileID: 0}
 --- !u!114 &1264212562
 MonoBehaviour:
@@ -917,6 +985,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e1760703bbd54c04488a8d10600262ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  <trackablesChanged>k__BackingField:
+    m_PersistentCalls:
+      m_Calls: []
   m_PlanePrefab: {fileID: 1585201990951412, guid: a6b7ca1d53c75490595d1f0d5f43be38, type: 3}
   m_DetectionMode: -1
 --- !u!114 &1264212563
@@ -1527,6 +1598,7 @@ MonoBehaviour:
         m_Action: Position
         m_Flags: 0
       m_Flags: 0
+      m_Priority: 0
     m_Reference: {fileID: 0}
   m_RotationInput:
     m_UseReference: 0
@@ -1555,6 +1627,7 @@ MonoBehaviour:
         m_Action: Rotation
         m_Flags: 0
       m_Flags: 0
+      m_Priority: 0
     m_Reference: {fileID: 0}
   m_TrackingStateInput:
     m_UseReference: 0
@@ -1567,6 +1640,7 @@ MonoBehaviour:
       m_Interactions: 
       m_SingletonActionBindings: []
       m_Flags: 0
+      m_Priority: 0
     m_Reference: {fileID: 0}
   m_PositionAction:
     m_Name: 
@@ -1577,6 +1651,7 @@ MonoBehaviour:
     m_Interactions: 
     m_SingletonActionBindings: []
     m_Flags: 0
+    m_Priority: 0
   m_RotationAction:
     m_Name: 
     m_Type: 0
@@ -1586,6 +1661,7 @@ MonoBehaviour:
     m_Interactions: 
     m_SingletonActionBindings: []
     m_Flags: 0
+    m_Priority: 0
 --- !u!114 &1917362102
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1615,6 +1691,7 @@ MonoBehaviour:
   m_FocusMode: -1
   m_LightEstimationMode: -1
   m_AutoFocus: 1
+  m_ImageStabilization: 0
   m_LightEstimation: 0
   m_FacingDirection: 1
   m_RenderMode: 0
@@ -1713,7 +1790,6 @@ MonoBehaviour:
   m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
   m_RequiresDepthTexture: 0
   m_RequiresColorTexture: 0
-  m_Version: 2
   m_TaaSettings:
     m_Quality: 3
     m_FrameInfluence: 0.1
@@ -1721,6 +1797,7 @@ MonoBehaviour:
     m_MipBias: 0
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!4 &1922804691 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5003069099594411693, guid: 89e1947268c5a84419b806241e517fb4, type: 3}
@@ -1797,6 +1874,9 @@ MonoBehaviour:
   m_VerticalID: Vert
   m_StateID: State
   m_JumpID: IsJump
+  m_AnimatorControlMode: 0
+  m_WalkAnimScale: 0.45
+  m_RunAnimScale: 1
   m_LookWeight:
     weight: 1
     body: 0.3
@@ -1804,7 +1884,7 @@ MonoBehaviour:
     eyes: 1
 --- !u!95 &2096081472
 Animator:
-  serializedVersion: 5
+  serializedVersion: 7
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -1818,6 +1898,7 @@ Animator:
   m_ApplyRootMotion: 0
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
   m_WarningMessage: 
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
@@ -1838,7 +1919,6 @@ CharacterController:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
@@ -1868,6 +1948,17 @@ MonoBehaviour:
   - {fileID: 1922804691}
   runBetweenWaypoints: 0
   arrivalThreshold: 0.4
+  avoidObstacles: 1
+  obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 4294967291
+  obstacleCheckDistance: 0.9
+  obstacleSideOffset: 0.35
+  avoidanceTurnAngle: 40
+  avoidanceHoldTime: 0.35
+  turnInPlaceAngle: 35
+  stuckCheckInterval: 0.75
+  stuckDistanceThreshold: 0.12
   waitAtWaypoint: 0.5
   minWaitAtDestination: 2
   maxWaitAtDestination: 5

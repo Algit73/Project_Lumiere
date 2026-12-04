@@ -88,3 +88,12 @@ Assets/Resources/OpenAIConfiguration.asset
 Assets/Resources/OpenAIConfiguration.asset.meta
 
 *.slnx
+
+# Offline TTS experiment: downloaded models and native libraries (re-install via Project Settings > Sherpa ONNX)
+/[Aa]ssets/StreamingAssets/SherpaOnnx/tts-models/
+/[Aa]ssets/Plugins/SherpaOnnx/
+/[Aa]ssets/Plugins/SherpaOnnx.meta
+
+# Unity crash-recovery scene backups
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/_Recovery.meta

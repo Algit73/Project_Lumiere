@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Experiments/TtsBenchmark.unity
+    guid: 4cfd5e0acd682994192f21cbdd56498b
+  - enabled: 1
     path: Assets/Scenes/XR_Home.unity
     guid: 5428b1321a6064549ab2907ae3294d3e
   - enabled: 1

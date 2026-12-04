@@ -63,10 +63,13 @@ public class OpenAIBasics //: MonoBehaviour
     // {
         Debug.Log("Start");
 
+        // The key file only exists in the project folder (Editor). Builds use the git-ignored
+        // Resources/OpenAIConfiguration asset, the same one OpenAITTSManager uses.
+        // Note: that asset ships inside the app, so only do this for builds you don't share.
         string path_openai_key = "Assets/Scripts/OpenAI/OPENAI_KEY.txt";
-        string OPENAI_KEY_TXT = File.ReadAllText(path_openai_key);
-
-        api = new OpenAIClient(OPENAI_KEY_TXT);
+        api = File.Exists(path_openai_key)
+            ? new OpenAIClient(File.ReadAllText(path_openai_key).Trim())
+            : new OpenAIClient(Resources.Load<OpenAIConfiguration>("OpenAIConfiguration"));
         // instruction = new Instructions();
         // TextMesh textMesh = FindAnyObjectByType(typeof(TextMesh)) as TextMesh;
         // open_ai_get_models();

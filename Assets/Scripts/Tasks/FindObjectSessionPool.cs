@@ -73,6 +73,10 @@ public static class FindObjectSessionPool
 {
     public const int TargetPoolSize = 2;
 
+    private const int MaxConsecutiveFailures = 3;
+    private const int RetryDelayMs = 2000;
+    private static int _consecutiveFailures;
+
     private static readonly string PoolRoot =
         Path.Combine(Application.persistentDataPath, "FindObjectSessionPool");
 
@@ -96,6 +100,7 @@ public static class FindObjectSessionPool
     public static void Initialize(CharacterProfileSO registry)
     {
         _registry = registry;
+        _consecutiveFailures = 0;
 
         if (!_diskScanned)
         {
@@ -204,6 +209,7 @@ public static class FindObjectSessionPool
             }
             session.Lines = lines;
             session.State = FindObjectSessionState.Ready;
+            _consecutiveFailures = 0;
 
             await PersistAsync(session);
         }
@@ -211,7 +217,19 @@ public static class FindObjectSessionPool
         {
             Debug.LogError($"[FindObjectSessionPool] Session generation failed: {e.Message}");
             _sessions.Remove(session);
-            TopUp(); // replace the failed slot
+
+            // Replace the failed slot, but never immediately: a failure that happens synchronously
+            // (e.g. a missing API key) would otherwise recurse until the stack overflows.
+            if (++_consecutiveFailures < MaxConsecutiveFailures)
+            {
+                await Task.Delay(RetryDelayMs * _consecutiveFailures);
+                TopUp();
+            }
+            else
+            {
+                Debug.LogWarning("[FindObjectSessionPool] Giving up after repeated failures; " +
+                                 "will try again on the next Initialize().");
+            }
         }
 
         OnPoolChanged?.Invoke();
