@@ -20,6 +20,7 @@ plan/
     skill-map.md              ←   what the phase produced (its outputs)
     content-model/            ←
     legacy-audit.md           ←
+    spike-kit/ · handoff-0D.md ←   material and instructions for the spikes
     reports/                  ←   the implementer's step reports for this phase
   phase-1-foundation/
     README.md

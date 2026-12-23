@@ -109,6 +109,8 @@ References: WCAG 2.2 level AA for all screen UI, the W3C *XR Accessibility User 
 
 Designs are made **separately for each surface**; layouts are not just scaled. **3D comes first on every device; AR on phone and tablet follows once 3D is right; XR headsets are last** but are designed from the start.
 
+**Devices for building and testing (decided 2026-12-22):** the **phone (the author's Pixel 10) is the first priority now**; the **tablet will be the device of choice** later, so its layouts stay fully designed. Until a tablet is available, tablet layouts are checked in Unity's Device Simulator and reports say so; real-tablet checks run as soon as one is available.
+
 | Surface | Orientation | Input | Views |
 |---|---|---|---|
 | **PC** | Landscape; resizable, minimum 1280 × 720 | **Mouse and keyboard only** (the design never depends on anything else; webcam hands are a separate experiment, `GOALS.md` X1) | 3D view; first person (arrow keys or WASD with the mouse, or click a spot to go) |

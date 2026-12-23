@@ -1,0 +1,51 @@
+id,word,category,first_sound,distractor_1,distractor_2,distractor_3,distractor_4
+w01,kettle,kitchen,k,toaster,kitten,jug,pan
+w02,toaster,kitchen,t,kettle,toast,poster,oven
+w03,cup,kitchen,k,mug,cap,cop,plate
+w04,plate,kitchen,p,bowl,plane,cup,gate
+w05,bowl,kitchen,b,ball,plate,bell,spoon
+w06,spoon,kitchen,s,fork,moon,spade,bowl
+w07,fork,kitchen,f,knife,cork,folk,spoon
+w08,knife,kitchen,n,fork,wife,night,spoon
+w09,fridge,kitchen,f,freezer,bridge,oven,sink
+w10,oven,kitchen,ʌ,fridge,over,stove,toaster
+w11,sink,kitchen,s,tap,think,zinc,bath
+w12,tap,kitchen,t,sink,cap,top,tape
+w13,pan,kitchen,p,pot,fan,pen,kettle
+w14,glass,kitchen,g,cup,grass,class,jar
+w15,bottle,kitchen,b,battle,jar,glass,kettle
+w16,milk,food,m,bread,silk,water,juice
+w17,bread,food,b,milk,bed,red,butter
+w18,butter,food,b,bread,better,cheese,bottle
+w19,cheese,food,tʃ,butter,chair,peas,egg
+w20,egg,food,ɛ,apple,leg,cheese,bread
+w21,apple,food,æ,orange,egg,ankle,banana
+w22,banana,food,b,apple,bandana,orange,pear
+w23,orange,food,ɒ,apple,banana,lemon,porridge
+w24,water,food,w,milk,waiter,juice,daughter
+w25,tea,food,t,coffee,key,tree,sea
+w26,coffee,food,k,tea,toffee,cough,cup
+w27,sofa,living room,s,chair,soda,table,cushion
+w28,chair,living room,tʃ,table,sofa,share,cheese
+w29,table,living room,t,chair,cable,label,desk
+w30,lamp,living room,l,light,lamb,ramp,clock
+w31,clock,living room,k,watch,lock,sock,lamp
+w32,television,living room,t,telephone,radio,window,telescope
+w33,window,living room,w,door,widow,curtain,winter
+w34,door,living room,d,window,floor,four,key
+w35,cushion,living room,k,pillow,kitchen,sofa,curtain
+w36,curtain,living room,k,window,certain,cushion,carpet
+w37,carpet,living room,k,rug,curtain,garden,floor
+w38,book,living room,b,look,cook,magazine,box
+w39,bath,bathroom,b,shower,path,bat,sink
+w40,shower,bathroom,ʃ,bath,flower,tower,towel
+w41,towel,bathroom,t,shower,tower,trowel,soap
+w42,soap,bathroom,s,towel,soup,rope,shampoo
+w43,toothbrush,bathroom,t,toothpaste,hairbrush,comb,towel
+w44,mirror,bathroom,m,window,miller,comb,sink
+w45,comb,bathroom,k,brush,come,cone,mirror
+w46,bed,bedroom,b,pillow,red,bread,chair
+w47,pillow,bedroom,p,blanket,cushion,willow,bed
+w48,blanket,bedroom,b,pillow,bucket,basket,sheet
+w49,phone,bedroom,f,photo,bone,keys,clock
+w50,keys,bedroom,k,phone,cheese,peas,door

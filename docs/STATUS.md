@@ -7,30 +7,31 @@
 | | |
 |---|---|
 | **Phase** | 0 — Define (`plan/phase-0-define/README.md`, checklist `plan/phase-0-define/ACTION-PLAN.md`) |
-| **Step** | **0D — Feasibility spikes** (the only part of phase 0 left) |
-| **Owner** | Implementer, scheduled by the author |
-| **Started** | — |
-| **What is happening** | 0A, 0B and 0C are done. The spikes (speech recognition, pronunciation, AI gateway, phone budget, UI per surface) are ready to hand off; their thresholds are fixed in `plan/phase-0-define/README.md` §6 |
-| **Waiting on** | The author: when to bring in the implementer for 0D |
-| **Done when** | AT-0-01 to AT-0-11 measured and ADRs 0008+ written; then phase 1 can start |
+| **Step** | **0D — Feasibility spikes**: first hand-off **0D.1a Spike Recorder** is ready |
+| **Owner** | Implementer (hand-offs in `plan/phase-0-define/handoff-0D.md`) |
+| **Started** | 2026-12-22 (0D.0 done except the short path) |
+| **What is happening** | Tag `prototype-final` and branch `lumiere-v1` are pushed. The spike kit (words, sentences, changed sounds, AI test sets, recording script) and the spike report template are ready |
+| **Waiting on** | The author: move the project to a short folder path; USB debugging on the Pixel 10 |
+| **Done when** | AT-0-01 to AT-0-11 measured, reports verified, ADRs 0008–0011 accepted, ADR 0005 confirmed |
 
 ## Next
 
 | Step | What | Owner |
 |---|---|---|
-| 0D.0 | Finish preparing the branch: push the tag `prototype-final`, create `lumiere-v1`, move to the short path (commit and tag done 2026-12-22) | Author + implementer |
-| Spike kit | Word and sentence lists, recording script, spike report template, hand-off for 0D.1–0D.5 | Planner |
-| 0D.1–0D.5 | Feasibility spikes (hand-off ready) | Implementer |
+| 0D.1a | Spike Recorder on the Pixel 10 | Implementer |
+| Recording | The author records the spike kit (two sessions, about 27 minutes) | Author |
+| 0D.3, 0D.5 | AI gateway and UI spikes (while recording happens) | Implementer |
+| 0D.1 → 0D.2 → 0D.4 | Recognition, pronunciation, phone budget | Implementer |
+| 0B.2, 0B.3, 0B.7, 0B.8 | Leftover drawings and the accessibility check of the designs | Planner |
 | 1.1 | Project reset on `lumiere-v1` (after phase 0 exit) | Implementer |
-| Leftover drawings | XR keyboard, view switch, chat redo, fifth journey — when their phase comes | Planner |
 
 ## Waiting on the author
 
 | Item | Where |
 |---|---|
+| Move the project to a short folder path (end of 0D.0) | `plan/phase-0-define/handoff-0D.md` §2 |
+| Record the spike kit once the recorder exists | `plan/phase-0-define/spike-kit/recording-script.md` |
 | Choose a design direction | `Design/design-options.html` |
-| Which tablet to use for the spikes | `plan/phase-0-define/README.md` §6 |
-| Record the word and sentence sets for the speech spikes (script in the spike kit) | `plan/phase-0-define/README.md` §6 |
 | Open decisions: recognition demo objects, map provider and location, reading sources, first role-plays | `ROADMAP.md` |
 | To discuss: therapist supervision, friends (experimental), webcam hands (experimental), pets | `BACKLOG.md` §7 |
 
@@ -64,3 +65,6 @@
 | 2026-12-22 | Documents | Every action plan starts with section 0 "Before you start": the project in brief (what, goals, architecture, the domain spine, old prototype versus new build with a glossary of confusing names, where the project stands, this phase in context). New step 0D.0: tag and branch before the spikes (1.1 is now only the project reset). Action plans are generated from `plan/tools/action-plans/` |
 | 2026-12-22 | 0D.0 (part) | Docs committed (`9608ffa8`) and pushed; prototype work committed (`1c034eb5`) and tagged `prototype-final` (tag not pushed yet) |
 | 2026-12-22 | Decisions | Spike phone: Pixel 10. Every capability on-device and online; spikes measure both. OpenAI the only AI provider for now. On-device models on the CPU; the TPU is an optional later spike. A weaker reference phone before sharing |
+| 2026-12-22 | 0D.0 | Prototype committed and tagged `prototype-final`; branch `lumiere-v1` created; tag and both branches pushed (short path left to the author) |
+| 2026-12-22 | Decision | No tablet yet: phone first; tablet layouts in the Device Simulator until a tablet is available (the tablet will be the device of choice) |
+| 2026-12-22 | Spike kit | `plan/phase-0-define/spike-kit/` (50 words with distractors, 20 sentences, 20 changed sounds, AI test sets, recording script), `reports/SPIKE-TEMPLATE.md`, `handoff-0D.md` |

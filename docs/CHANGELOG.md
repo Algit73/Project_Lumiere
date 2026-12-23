@@ -7,6 +7,19 @@ Format:
 - Each release or working milestone should include `Added`, `Changed`, `Fixed`, and `Notes` when relevant.
 - Dates use `YYYY-MM-DD`.
 
+## [2026-12-22] Added — Spike Kit and Hand-off; Branch Ready
+
+### Added
+- `plan/phase-0-define/spike-kit/`: `words.csv` (50 household words, each with 4 distractors), `sentences.csv` (20), `sound-changes.csv` (20 words with one changed sound, with target and changed sound sequences), `ai-tests.json` (language rule, structured-output, naming-cue and tool-call sets), `recording-script.md` (for the author), and a README with the recording and result formats.
+- `plan/phase-0-define/handoff-0D.md`: the order of the spike hand-offs, the rules for spike code, and each spike's build, measurements, pass marks and ADR.
+- `plan/phase-0-define/reports/SPIKE-TEMPLATE.md`: the report for a spike (no test gate yet).
+- `.gitignore`: recognition and VAD models, and `SpikeData/` (the author's recordings).
+
+### Changed
+- 0D.0: branch `lumiere-v1` created; tag `prototype-final` and both branches pushed.
+- No tablet yet: phone first; tablet layouts checked in the Device Simulator until a tablet is available (`EXPERIENCE.md` §4, phase 0 §6, 0D.5, AT-0-11).
+- 0D.1 starts with the Spike Recorder (0D.1a).
+
 ## [2026-12-22] Changed — Spike Device and Providers Decided; Prototype Tagged
 
 ### Changed

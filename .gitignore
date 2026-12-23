@@ -98,3 +98,9 @@ Assets/Resources/OpenAIConfiguration.asset.meta
 # Unity crash-recovery scene backups
 /[Aa]ssets/_Recovery/
 /[Aa]ssets/_Recovery.meta
+
+# Feasibility spikes (phase 0, step 0D): recognition/VAD models, the author's voice recordings, local scratch
+/[Aa]ssets/StreamingAssets/SherpaOnnx/asr-models/
+/[Aa]ssets/StreamingAssets/SherpaOnnx/vad-models/
+/[Aa]ssets/StreamingAssets/SherpaOnnx/*-models.meta
+/SpikeData/

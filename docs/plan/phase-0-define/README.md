@@ -129,11 +129,11 @@ Owner: **P** planner, **A** author, **I** implementer.
 | # | Step | Owner | Requirements | Done when |
 |---|---|---|---|---|
 | 0D.0 | Prepare the reference and the branch | A + I | The author decides what happens to the uncommitted prototype work on `tts-experiment` (commit it or discard it) and commits the new `docs/`; tag that state `prototype-final`; create the branch `lumiere-v1` from it; move the project to a short folder path (Android builds broke on the long one) | The tag and the branch exist; the prototype opens and runs from the tag at the short path |
-| 0D.1 | Speech recognition | I | On-device recognition (sherpa-onnx) **and** online recognition (OpenAI) in expected-word and dictation modes, PC and the Pixel 10 | Measurements meet or fail the thresholds below; ADR proposed |
+| 0D.1 | Speech recognition | I | First a small *Spike Recorder* on the Pixel 10 so the author can record the spike kit (0D.1a); then on-device recognition (sherpa-onnx) **and** online recognition (OpenAI) in expected-word and dictation modes, PC and the Pixel 10 | Measurements meet or fail the thresholds below; ADR proposed |
 | 0D.2 | Pronunciation analysis | I | Pitch (for example YIN) and vowel formants (LPC) in plain C#; compare phoneme scoring options (on-device model vs online service) | Measurements; ADR proposed |
 | 0D.3 | AI gateway | I | Structured output with a JSON schema; language rule measured; one tool call; swap provider by configuration. **OpenAI is the only real provider for now**; the swap is proven with a fake second provider | Measurements; ADR proposed |
 | 0D.4 | Phone budget | I | Voice + recognition on the Pixel 10 in a 3D scene for 20 minutes, models on the CPU (the default) | Measurements; ADR proposed |
-| 0D.5 | UI per surface | I | UI Toolkit screen UI on PC, tablet and phone in both orientations | Screenshots per surface; ADR proposed |
+| 0D.5 | UI per surface | I | UI Toolkit screen UI on PC and the Pixel 10 in both orientations; tablet sizes in Unity's Device Simulator (no tablet yet) | Screenshots per surface; ADR proposed |
 | 0D.6 | Later spikes | P | Questions for hands, detection, maps written into phase 5 | Done |
 
 ## 6. Test plan
@@ -157,7 +157,7 @@ Phase 0 has no production code, so its "tests" are **review checks** for documen
 
 Thresholds are planner targets; if a spike misses one, the planner and author decide (change model, change design, or accept).
 
-**Decided 2026-12-22 (author):** the spike phone is the author's **Pixel 10** (Tensor G5: one Cortex-X4 at 3.78 GHz, five Cortex-A725, two Cortex-A520; 12 GB RAM; TPU). Every capability is planned with an **on-device and an online** implementation and the spikes measure both where both exist. **OpenAI is the only AI provider for now.** On-device models run on the **CPU** (the prototype's Kitten voice already ran near real time on the CPU with 4 threads); using the TPU (LiteRT with Google's Tensor SDK, in gated beta) is an optional later spike, not a requirement. The Pixel 10 is faster than the mid-range phone of goal T3, so a weaker reference phone is measured before sharing (phase 7). **Recordings:** the author records the word and sentence sets once (a script is in the spike kit); they stay on the author's PC, git-ignored, and are reused as a fixed test set whenever a model changes.
+**Decided 2026-12-22 (author):** the spike phone is the author's **Pixel 10** (Tensor G5: one Cortex-X4 at 3.78 GHz, five Cortex-A725, two Cortex-A520; 12 GB RAM; TPU). Every capability is planned with an **on-device and an online** implementation and the spikes measure both where both exist. **OpenAI is the only AI provider for now.** On-device models run on the **CPU** (the prototype's Kitten voice already ran near real time on the CPU with 4 threads); using the TPU (LiteRT with Google's Tensor SDK, in gated beta) is an optional later spike, not a requirement. The Pixel 10 is faster than the mid-range phone of goal T3, so a weaker reference phone is measured before sharing (phase 7). **No tablet yet:** the phone is the first priority; tablet layouts are checked in Unity's Device Simulator until a tablet is available (it will be the device of choice later). **Material and instructions:** [`spike-kit/`](spike-kit/README.md) and [`handoff-0D.md`](handoff-0D.md). **Recordings:** the author records the word and sentence sets once (`spike-kit/recording-script.md`); they stay on the author's PC, git-ignored, and are reused as a fixed test set whenever a model changes.
 
 | ID | Spike | Protocol | Pass threshold |
 |---|---|---|---|
@@ -171,7 +171,7 @@ Thresholds are planner targets; if a spike misses one, the planner and author de
 | AT-0-08 | AI language rule | 20 replies to the Home naming prompt | Average sentence ≤ 12 words; ≥ 90% of words in a common-word list; reviewed by the author |
 | AT-0-09 | AI tool call | 10 requests "make the text bigger" in varied words | ≥ 9 produce the right tool call |
 | AT-0-10 | Phone budget | 20 minutes in a 3D first-person scene with voice and recognition alternating | ≥ 30 fps median; no thermal warning; memory ≤ 1.8 GB |
-| AT-0-11 | UI per surface | One test screen on PC, tablet (both orientations), phone portrait, phone landscape | Screenshots show correct layout; rotation keeps state |
+| AT-0-11 | UI per surface | One test screen on PC, phone portrait, phone landscape; tablet (both orientations) in the Device Simulator | Screenshots show correct layout; rotation keeps state |
 
 ## 7. How we make sure the checks are right
 

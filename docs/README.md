@@ -22,7 +22,7 @@ docs/
     00-working-agreement.md · 01-testing-standard.md · 02-traceability.md
     tools/action-plans/ ←   generates every ACTION-PLAN.md
     phase-0-define/  ←   one folder per phase: README (the plan) + ACTION-PLAN (the checklist) + outputs + reports
-      skill-map.md · content-model/ · legacy-audit.md · reports/
+      skill-map.md · content-model/ · legacy-audit.md · spike-kit/ · handoff-0D.md · reports/
     phase-1-foundation/ … phase-8-xr-headsets/
   legacy/            ← documents of the old prototype (reference only)
 ```

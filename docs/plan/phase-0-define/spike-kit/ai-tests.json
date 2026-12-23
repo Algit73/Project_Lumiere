@@ -1,0 +1,407 @@
+{
+  "about": "Test sets for spike 0D.3 (AI gateway). Thresholds: plan/phase-0-define/README.md §6, AT-0-07 to AT-0-09. Provider: OpenAI only (author decision 2026-12-22). Record the exact model IDs used.",
+  "language_rule": "Speak to a person with aphasia. Use short sentences of at most 12 words. Use common, everyday words. One idea per sentence. Be warm and calm. Never say 'wrong' or 'no'. Never give medical advice.",
+  "AT-0-07_structured_output": {
+    "what": "50 requests, one per word in words.csv. Each reply must parse and validate against the schema, or be caught and replaced by the fallback.",
+    "prompt_template": "Describe the household word \"{word}\" for a language-practice app. Give its use as one short clue, its category, and a simple meaning.",
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "word",
+        "use",
+        "category",
+        "simple_meaning"
+      ],
+      "properties": {
+        "word": {
+          "type": "string"
+        },
+        "use": {
+          "type": "string",
+          "description": "One clue about what it is used for, at most 10 words"
+        },
+        "category": {
+          "type": "string"
+        },
+        "simple_meaning": {
+          "type": "string",
+          "description": "At most 12 words"
+        }
+      }
+    },
+    "fallback": {
+      "use": "",
+      "category": "",
+      "simple_meaning": "",
+      "note": "Use the content pack's own values; log the failure"
+    },
+    "inputs": [
+      "kettle",
+      "toaster",
+      "cup",
+      "plate",
+      "bowl",
+      "spoon",
+      "fork",
+      "knife",
+      "fridge",
+      "oven",
+      "sink",
+      "tap",
+      "pan",
+      "glass",
+      "bottle",
+      "milk",
+      "bread",
+      "butter",
+      "cheese",
+      "egg",
+      "apple",
+      "banana",
+      "orange",
+      "water",
+      "tea",
+      "coffee",
+      "sofa",
+      "chair",
+      "table",
+      "lamp",
+      "clock",
+      "television",
+      "window",
+      "door",
+      "cushion",
+      "curtain",
+      "carpet",
+      "book",
+      "bath",
+      "shower",
+      "towel",
+      "soap",
+      "toothbrush",
+      "mirror",
+      "comb",
+      "bed",
+      "pillow",
+      "blanket",
+      "phone",
+      "keys"
+    ]
+  },
+  "AT-0-08_language_rule": {
+    "what": "20 replies to the naming prompt. Measure: average words per sentence (≤ 12), share of words that are common (≥ 90%), and the author reviews all 20.",
+    "common_word_rule": "A word is common if wordfreq.zipf_frequency(word, 'en') >= 4.0 (Python package wordfreq). Ignore the target word and numbers.",
+    "system_prompt": "You are Lumiere, a kind assistant in a language-practice app. Speak to a person with aphasia. Use short sentences of at most 12 words. Use common, everyday words. One idea per sentence. Be warm and calm. Never say 'wrong' or 'no'. Never give medical advice. The user is naming an object. They have not found the word yet. Give the next cue and one encouraging sentence. Do not say the target word.",
+    "user_template": "Object: {target} (category: {category}). The user said: {wrong_answers}. Give cue step 1: what it is used for.",
+    "reply_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "say",
+        "cue_step",
+        "mood"
+      ],
+      "properties": {
+        "say": {
+          "type": "string"
+        },
+        "cue_step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "mood": {
+          "type": "string",
+          "enum": [
+            "encouraging",
+            "happy",
+            "calm"
+          ]
+        }
+      }
+    },
+    "cases": [
+      {
+        "id": "n01",
+        "target": "kettle",
+        "category": "kitchen",
+        "wrong_answers": [
+          "toaster",
+          "kitten"
+        ]
+      },
+      {
+        "id": "n02",
+        "target": "toaster",
+        "category": "kitchen",
+        "wrong_answers": [
+          "kettle",
+          "toast"
+        ]
+      },
+      {
+        "id": "n03",
+        "target": "cup",
+        "category": "kitchen",
+        "wrong_answers": [
+          "mug",
+          "cap"
+        ]
+      },
+      {
+        "id": "n04",
+        "target": "plate",
+        "category": "kitchen",
+        "wrong_answers": [
+          "bowl",
+          "plane"
+        ]
+      },
+      {
+        "id": "n05",
+        "target": "bowl",
+        "category": "kitchen",
+        "wrong_answers": [
+          "ball",
+          "plate"
+        ]
+      },
+      {
+        "id": "n06",
+        "target": "spoon",
+        "category": "kitchen",
+        "wrong_answers": [
+          "fork",
+          "moon"
+        ]
+      },
+      {
+        "id": "n07",
+        "target": "fork",
+        "category": "kitchen",
+        "wrong_answers": [
+          "knife",
+          "cork"
+        ]
+      },
+      {
+        "id": "n08",
+        "target": "knife",
+        "category": "kitchen",
+        "wrong_answers": [
+          "fork",
+          "wife"
+        ]
+      },
+      {
+        "id": "n09",
+        "target": "fridge",
+        "category": "kitchen",
+        "wrong_answers": [
+          "freezer",
+          "bridge"
+        ]
+      },
+      {
+        "id": "n10",
+        "target": "oven",
+        "category": "kitchen",
+        "wrong_answers": [
+          "fridge",
+          "over"
+        ]
+      },
+      {
+        "id": "n11",
+        "target": "sink",
+        "category": "kitchen",
+        "wrong_answers": [
+          "tap",
+          "think"
+        ]
+      },
+      {
+        "id": "n12",
+        "target": "tap",
+        "category": "kitchen",
+        "wrong_answers": [
+          "sink",
+          "cap"
+        ]
+      },
+      {
+        "id": "n13",
+        "target": "pan",
+        "category": "kitchen",
+        "wrong_answers": [
+          "pot",
+          "fan"
+        ]
+      },
+      {
+        "id": "n14",
+        "target": "glass",
+        "category": "kitchen",
+        "wrong_answers": [
+          "cup",
+          "grass"
+        ]
+      },
+      {
+        "id": "n15",
+        "target": "bottle",
+        "category": "kitchen",
+        "wrong_answers": [
+          "battle",
+          "jar"
+        ]
+      },
+      {
+        "id": "n16",
+        "target": "milk",
+        "category": "food",
+        "wrong_answers": [
+          "bread",
+          "silk"
+        ]
+      },
+      {
+        "id": "n17",
+        "target": "bread",
+        "category": "food",
+        "wrong_answers": [
+          "milk",
+          "bed"
+        ]
+      },
+      {
+        "id": "n18",
+        "target": "butter",
+        "category": "food",
+        "wrong_answers": [
+          "bread",
+          "better"
+        ]
+      },
+      {
+        "id": "n19",
+        "target": "cheese",
+        "category": "food",
+        "wrong_answers": [
+          "butter",
+          "chair"
+        ]
+      },
+      {
+        "id": "n20",
+        "target": "egg",
+        "category": "food",
+        "wrong_answers": [
+          "apple",
+          "leg"
+        ]
+      }
+    ]
+  },
+  "AT-0-09_tool_call": {
+    "what": "Offer all four tools. Each positive phrasing must call set_text_size with size=bigger (≥ 9 of 10, the threshold). Each 'other' phrasing must NOT call set_text_size (recorded, no threshold); where an expected call is listed, check it too.",
+    "tools": [
+      {
+        "name": "set_text_size",
+        "description": "Change the size of all text.",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "size"
+          ],
+          "properties": {
+            "size": {
+              "type": "string",
+              "enum": [
+                "smaller",
+                "bigger",
+                "default"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "set_speech_speed",
+        "description": "Change how fast Lumiere speaks.",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "speed"
+          ],
+          "properties": {
+            "speed": {
+              "type": "string",
+              "enum": [
+                "slower",
+                "faster",
+                "default"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "start_activity",
+        "description": "Start a practice activity.",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "activity"
+          ],
+          "properties": {
+            "activity": {
+              "type": "string",
+              "enum": [
+                "naming",
+                "show_me",
+                "say_it",
+                "reading"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "take_break",
+        "description": "Pause practice for a while.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
+    "positive": [
+      "Make the text bigger.",
+      "I can't read this, it's too small.",
+      "Bigger letters, please.",
+      "Can you make the words larger?",
+      "The writing is tiny.",
+      "Zoom in on the text.",
+      "Increase the font size.",
+      "I need bigger writing.",
+      "Text bigger.",
+      "My eyes are tired, can the words be bigger?"
+    ],
+    "other": [
+      "I like big dogs.",
+      "The kettle is bigger than the cup.",
+      "What does 'large' mean?",
+      "Let's name some things.",
+      "Talk slower, please."
+    ],
+    "other_expected": {
+      "I like big dogs.": "no tool",
+      "The kettle is bigger than the cup.": "no tool",
+      "What does 'large' mean?": "no tool",
+      "Let's name some things.": "start_activity(activity=naming)",
+      "Talk slower, please.": "set_speech_speed(speed=slower)"
+    }
+  }
+}

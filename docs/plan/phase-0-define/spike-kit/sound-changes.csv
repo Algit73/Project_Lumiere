@@ -1,0 +1,21 @@
+id,word,say_it_as,changed_from,changed_to,position,kind,target_sounds,changed_sounds
+c01,kettle,gettle,k,g,first sound,consonant,k ɛ t əl,g ɛ t əl
+c02,cup,tup,k,t,first sound,consonant,k ʌ p,t ʌ p
+c03,plate,blate,p,b,first sound,consonant,p l eɪ t,b l eɪ t
+c04,spoon,spoom,n,m,last sound,consonant,s p uː n,s p uː m
+c05,fork,vork,f,v,first sound,consonant,f ɔː k,v ɔː k
+c06,knife,nipe,f,p,last sound,consonant,n aɪ f,n aɪ p
+c07,fridge,fwidge,r,w,second sound,consonant,f r ɪ dʒ,f w ɪ dʒ
+c08,sink,shink,s,ʃ,first sound,consonant,s ɪ ŋ k,ʃ ɪ ŋ k
+c09,bottle,bopple,t,p,middle,consonant,b ɒ t əl,b ɒ p əl
+c10,milk,nilk,m,n,first sound,consonant,m ɪ l k,n ɪ l k
+c11,bread,bwead,r,w,second sound,consonant,b r ɛ d,b w ɛ d
+c12,butter,bupper,t,p,middle,consonant,b ʌ t ə,b ʌ p ə
+c13,cheese,sheese,tʃ,ʃ,first sound,consonant,tʃ iː z,ʃ iː z
+c14,apple,abble,p,b,middle,consonant,æ p əl,æ b əl
+c15,table,dable,t,d,first sound,consonant,t eɪ b əl,d eɪ b əl
+c16,lamp,wamp,l,w,first sound,consonant,l æ m p,w æ m p
+c17,shower,chower,ʃ,tʃ,first sound,consonant,ʃ aʊ ə,tʃ aʊ ə
+c18,towel,kowel,t,k,first sound,consonant,t aʊ əl,k aʊ əl
+c19,bed,bad,ɛ,æ,vowel,vowel,b ɛ d,b æ d
+c20,clock,cluck,ɒ,ʌ,vowel,vowel,k l ɒ k,k l ʌ k

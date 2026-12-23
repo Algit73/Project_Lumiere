@@ -172,10 +172,10 @@ There are **two code bases** in this Unity project. Everything in the documents 
 | [Phase 8 — XR Headsets](../phase-8-xr-headsets/ACTION-PLAN.md) | ⬜ Planned |  |
 
 - **What exists:** the documents (vision, goals, experience, architecture, roadmap, the phase plans and these action plans); designs for every screen and device in `Design/` (storyboard, wireframes, mocks v2, the 3D orb); the content model with two validated example packs; decision records `adr/0001`–`0007`; the legacy audit; the test gate specification.
-- **What does not exist yet:** any new code. There is no `Assets/Lumiere/`, no branch `lumiere-v1` and no test-gate scripts yet. The tag `prototype-final` exists (2026-12-22).
-- **Decided since the main documents were written:** progress is stored as JSON Lines files with an index, not SQLite (ADR 0004); UI Toolkit with a layout per device (ADR 0005); no CI service, a local test gate (ADR 0006); one code base with platform profiles, swappable rigs and effects levels (ADR 0007); the phone-landscape dock sits at the bottom centre of the 3D side; the orb's colours follow the chosen palette; the spike phone is the author's **Pixel 10**; every capability has an **on-device and an online** version and the spikes measure both; **OpenAI is the only AI provider for now**; on-device models run on the CPU (the phone's TPU is an optional later spike).
-- **Next:** finish 0D.0 (push the tag, create the branch, short path); the planner prepares the spike kit (word and sentence lists, recording script, spike report template, hand-off); the author records the sets; then the spikes 0D.1–0D.5; then phase 1 starting with step 1.1.
-- **Waiting on the author:** which tablet to use for the spikes; recording the word and sentence sets; open choices in `ROADMAP.md` and `BACKLOG.md` §7.
+- **What does not exist yet:** any new code. There is no `Assets/Lumiere/` and no test-gate scripts yet. The tag `prototype-final` and the branch `lumiere-v1` exist (2026-12-22); all new work happens on `lumiere-v1`.
+- **Decided since the main documents were written:** progress is stored as JSON Lines files with an index, not SQLite (ADR 0004); UI Toolkit with a layout per device (ADR 0005); no CI service, a local test gate (ADR 0006); one code base with platform profiles, swappable rigs and effects levels (ADR 0007); the phone-landscape dock sits at the bottom centre of the 3D side; the orb's colours follow the chosen palette; the spike phone is the author's **Pixel 10**; every capability has an **on-device and an online** version and the spikes measure both; **OpenAI is the only AI provider for now**; on-device models run on the CPU (the phone's TPU is an optional later spike); **no tablet yet**: the phone is the first priority, tablet layouts are checked in Unity's Device Simulator until a tablet is available (it will be the device of choice later).
+- **Next:** the author moves the project to a short path (end of 0D.0); the spikes are handed off in the order of `plan/phase-0-define/handoff-0D.md` — Spike Recorder first, the author records the spike kit, meanwhile 0D.3 and 0D.5, then 0D.1, 0D.2, 0D.4; then phase 1 starting with step 1.1.
+- **Waiting on the author:** the short project path; USB debugging on the Pixel 10; recording the spike kit (about 27 minutes, once the recorder exists); open choices in `ROADMAP.md` and `BACKLOG.md` §7.
 
 ### 0.7 This phase in context
 
@@ -261,7 +261,7 @@ There are **two code bases** in this Unity project. Everything in the documents 
 | 0C.4 | Audit the old code | Planner | S | ✅ Done |
 | 0C.5 | Specify the test gate | Planner | S | ✅ Done |
 | 0D.0 | Prepare the reference and the branch | Author + implementer | S | 🟡 In progress |
-| 0D.1 | Spike: speech recognition | Implementer | M | ⬜ To do |
+| 0D.1 | Spike: speech recognition (with the Spike Recorder, 0D.1a) | Implementer | M | ⬜ To do |
 | 0D.2 | Spike: pronunciation analysis | Implementer | M | ⬜ To do |
 | 0D.3 | Spike: AI gateway | Implementer | M | ⬜ To do |
 | 0D.4 | Spike: phone budget | Implementer | M | ⬜ To do |
@@ -509,24 +509,25 @@ There are **two code bases** in this Unity project. Everything in the documents 
   - Create the branch `lumiere-v1` from the tag.
   - Move the project to a short folder path and check that it still opens and builds for Android.
 - **Example:** `git tag prototype-final` on the committed experiment; `git switch -c lumiere-v1 prototype-final`; project moved to `D:\Lumiere`; an Android build of the prototype succeeds there.
-- **Done when:** The tag and the branch exist; the prototype opens and runs from the tag at the short path. (2026-12-22: prototype work and `docs/` committed, tag `prototype-final` made; still to do: push the tag, create the branch, move to the short path.)
+- **Done when:** The tag and the branch exist; the prototype opens and runs from the tag at the short path. (2026-12-22: committed, tagged, branch `lumiere-v1` created, all pushed; only the move to the short path is left, done by the author.)
 - **Tests:** — (checked by the planner: `git tag`, `git branch`, one Android build).
 - **From:** `adr/0001` · `ARCHITECTURE.md` §1 (How) · section 0.5 of this action plan
 
-#### 0D.1 · Spike: speech recognition
+#### 0D.1 · Spike: speech recognition (with the Spike Recorder, 0D.1a)
 
 `M` · Implementer · ⬜ To do
 
 - **Why:** Every answer can be spoken. If recognition is too slow or wrong on the phone, the whole voice design changes.
 - **What to do:**
-  - Build a throw-away scene (in `Spikes/`, not in `Assets/Lumiere/`).
+  - First (0D.1a) build the Spike Recorder on the Pixel 10 so the author can record the spike kit (`spike-kit/recording-script.md`, 235 files).
+  - Build a throw-away scene (in `Assets/Spikes/0D1/`, not in `Assets/Lumiere/`).
   - Run two recognisers behind one small interface: on-device (sherpa-onnx, on the CPU) and online (OpenAI).
   - Each in two modes: expected words (choose among a few) and free dictation.
   - Measure on PC and the Pixel 10 with the author's recorded word and sentence sets from the spike kit, following the protocol.
 - **Example:** The recording of 'kettle' with choices kettle, toaster, pan, jug: on-device must answer within 1 second on the Pixel 10; the online result and its time are recorded next to it.
 - **Done when:** Numbers for both recognisers recorded with the raw files; ADR 0008 proposes the default and the fallback.
 - **Tests:** AT-0-01, AT-0-02, AT-0-03.
-- **From:** `plan/phase-0-define/README.md` §6 · `GOALS.md` A5, T2 · `ARCHITECTURE.md` §4 (Speech Input)
+- **From:** `plan/phase-0-define/handoff-0D.md` §5 · `plan/phase-0-define/spike-kit/README.md` · `plan/phase-0-define/README.md` §6 · `GOALS.md` A5, T2 · `ARCHITECTURE.md` §4 (Speech Input)
 
 #### 0D.2 · Spike: pronunciation analysis
 
@@ -576,8 +577,9 @@ There are **two code bases** in this Unity project. Everything in the documents 
 
 - **Why:** ADR 0005 chose UI Toolkit; we must confirm it handles our layouts, rotation and palettes.
 - **What to do:**
-  - Build one test screen with UI Toolkit on PC, tablet (both orientations), phone portrait and landscape.
-  - Rotate the phone during use.
+  - Build one test screen with UI Toolkit (the naming round of mocks v2) on PC and the Pixel 10 in portrait and landscape.
+  - Rotate the phone during use; open the keyboard in landscape.
+  - Check tablet sizes in Unity's Device Simulator (there is no tablet yet).
 - **Example:** The Question card stays readable and the round keeps its state after rotating.
 - **Done when:** Screenshots per device; ADR 0005 confirmed or changed.
 - **Tests:** AT-0-11.
