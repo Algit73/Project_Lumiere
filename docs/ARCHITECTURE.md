@@ -397,7 +397,7 @@ Assets/Lumiere/
 | UI | UI Toolkit for screen UI; uGUI for world-space XR UI unless UI Toolkit world-space proves ready **(spike)** | Faster, themable screen UI; XR needs world space |
 | Localization | Unity Localization | Strings ready for other languages (T5) |
 | Speech out | sherpa-onnx Kitten (on device) + OpenAI (online) behind Speech Output | Proven in the prototype; licence of espeak-ng to settle before sharing |
-| Speech in | sherpa-onnx recognition on device, with an online option **(spike)** | Already in the plugin; expected-word mode for robustness |
+| Speech in | sherpa-onnx recognition on device, with OpenAI online recognition as the other option **(spike 0D.1 measures both)** | Already in the plugin; expected-word mode for robustness |
 | Pronunciation | Own pitch and formant analysis in plain C#; phoneme scoring by an on-device phoneme model or an online assessment service **(spike)** | Pitch and vowels are cheap and testable; phonemes need a model |
 | AI | AI Gateway over OpenAI now, provider-swappable (for example Anthropic); structured outputs; on-device small model for offline later **(spike)** | No lock-in; testable prompts |
 | Vision | Unity Inference Engine with a permissively licensed detector; online vision as an option **(spike)** | Some popular detectors carry copyleft licences |

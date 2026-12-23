@@ -18,7 +18,8 @@
 
 | Step | What | Owner |
 |---|---|---|
-| 0D.0 | Prepare the reference and the branch: the author decides about the uncommitted prototype work and commits `docs/`; tag `prototype-final`; branch `lumiere-v1`; short path | Author + implementer |
+| 0D.0 | Finish preparing the branch: push the tag `prototype-final`, create `lumiere-v1`, move to the short path (commit and tag done 2026-12-22) | Author + implementer |
+| Spike kit | Word and sentence lists, recording script, spike report template, hand-off for 0D.1–0D.5 | Planner |
 | 0D.1–0D.5 | Feasibility spikes (hand-off ready) | Implementer |
 | 1.1 | Project reset on `lumiere-v1` (after phase 0 exit) | Implementer |
 | Leftover drawings | XR keyboard, view switch, chat redo, fifth journey — when their phase comes | Planner |
@@ -28,7 +29,8 @@
 | Item | Where |
 |---|---|
 | Choose a design direction | `Design/design-options.html` |
-| What to do with the uncommitted prototype work on `tts-experiment` (commit or discard) before it is tagged; commit `docs/` (step 0D.0) | `plan/phase-0-define/ACTION-PLAN.md` 0D.0 |
+| Which tablet to use for the spikes | `plan/phase-0-define/README.md` §6 |
+| Record the word and sentence sets for the speech spikes (script in the spike kit) | `plan/phase-0-define/README.md` §6 |
 | Open decisions: recognition demo objects, map provider and location, reading sources, first role-plays | `ROADMAP.md` |
 | To discuss: therapist supervision, friends (experimental), webcam hands (experimental), pets | `BACKLOG.md` §7 |
 
@@ -60,3 +62,5 @@
 | 2026-12-22 | Documents | One folder per phase in `plan/` (README + outputs + reports); phase 0 outputs moved into `plan/phase-0-define/`; content-model page rewritten in plain language; how the parts of phase 0 work together (`plan/phase-0-define/README.md`) |
 | 2026-12-22 | Documents | Action plan for every phase (`plan/phase-*/ACTION-PLAN.md`): feature checklist, every step with why, what to do, example, done when, tests and sources |
 | 2026-12-22 | Documents | Every action plan starts with section 0 "Before you start": the project in brief (what, goals, architecture, the domain spine, old prototype versus new build with a glossary of confusing names, where the project stands, this phase in context). New step 0D.0: tag and branch before the spikes (1.1 is now only the project reset). Action plans are generated from `plan/tools/action-plans/` |
+| 2026-12-22 | 0D.0 (part) | Docs committed (`9608ffa8`) and pushed; prototype work committed (`1c034eb5`) and tagged `prototype-final` (tag not pushed yet) |
+| 2026-12-22 | Decisions | Spike phone: Pixel 10. Every capability on-device and online; spikes measure both. OpenAI the only AI provider for now. On-device models on the CPU; the TPU is an optional later spike. A weaker reference phone before sharing |

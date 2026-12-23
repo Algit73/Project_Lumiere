@@ -153,7 +153,7 @@ There are **two code bases** in this Unity project. Everything in the documents 
 | `AccessibilitySettings` | A few toggles | **Settings** module with all groups of `EXPERIENCE.md` §6 |
 | `Interactive`, `CommandsCenter`, `CursorHandler` | Clicking objects with the old input | **Interaction** (pointers: mouse, touch, gaze, hands) and **Answer input** |
 
-**The prototype as it is on disk today (2026-12-22):** the working tree is on branch `tts-experiment` with **uncommitted prototype work** (the Kitten voice experiment, `Assets/Scripts/Speech/`, `WordNamingSessionPool.cs`, voice-check editor tool) and the new `docs/` folder, also not committed. All of that code is prototype, however new it looks. Step **0D.0** decides what is committed before the tag `prototype-final` is made.
+**The prototype as it is today (2026-12-22):** all prototype work, including the newest Kitten voice experiment (`Assets/Scripts/Speech/`, `WordNamingSessionPool.cs`, a voice-check editor tool), is committed on branch `tts-experiment` and tagged **`prototype-final`**. All of that code is prototype, however new it looks.
 
 ### 0.6 Where the project stands now
 
@@ -172,10 +172,10 @@ There are **two code bases** in this Unity project. Everything in the documents 
 | [Phase 8 — XR Headsets](../phase-8-xr-headsets/ACTION-PLAN.md) | ⬜ Planned |  |
 
 - **What exists:** the documents (vision, goals, experience, architecture, roadmap, the phase plans and these action plans); designs for every screen and device in `Design/` (storyboard, wireframes, mocks v2, the 3D orb); the content model with two validated example packs; decision records `adr/0001`–`0007`; the legacy audit; the test gate specification.
-- **What does not exist yet:** any new code. There is no `Assets/Lumiere/`, no branch `lumiere-v1`, no tag `prototype-final` and no test-gate scripts yet.
-- **Decided since the main documents were written:** progress is stored as JSON Lines files with an index, not SQLite (ADR 0004); UI Toolkit with a layout per device (ADR 0005); no CI service, a local test gate (ADR 0006); one code base with platform profiles, swappable rigs and effects levels (ADR 0007); the phone-landscape dock sits at the bottom centre of the 3D side; the orb's colours follow the chosen palette.
-- **Next:** 0D.0 (tag and branch), then the spikes 0D.1–0D.5, then phase 1 starting with step 1.1.
-- **Waiting on the author:** when to start 0D; what to do with the uncommitted prototype work (0D.0); open choices in `ROADMAP.md` and `BACKLOG.md` §7.
+- **What does not exist yet:** any new code. There is no `Assets/Lumiere/`, no branch `lumiere-v1` and no test-gate scripts yet. The tag `prototype-final` exists (2026-12-22).
+- **Decided since the main documents were written:** progress is stored as JSON Lines files with an index, not SQLite (ADR 0004); UI Toolkit with a layout per device (ADR 0005); no CI service, a local test gate (ADR 0006); one code base with platform profiles, swappable rigs and effects levels (ADR 0007); the phone-landscape dock sits at the bottom centre of the 3D side; the orb's colours follow the chosen palette; the spike phone is the author's **Pixel 10**; every capability has an **on-device and an online** version and the spikes measure both; **OpenAI is the only AI provider for now**; on-device models run on the CPU (the phone's TPU is an optional later spike).
+- **Next:** finish 0D.0 (push the tag, create the branch, short path); the planner prepares the spike kit (word and sentence lists, recording script, spike report template, hand-off); the author records the sets; then the spikes 0D.1–0D.5; then phase 1 starting with step 1.1.
+- **Waiting on the author:** which tablet to use for the spikes; recording the word and sentence sets; open choices in `ROADMAP.md` and `BACKLOG.md` §7.
 
 ### 0.7 This phase in context
 
@@ -232,7 +232,7 @@ There are **two code bases** in this Unity project. Everything in the documents 
 | 8 | Architecture agreed and decision records written | E1, E3, E8 | 0C.2, 0C.3 | RC-0-07 | ✅ Done |
 | 9 | Legacy audit of all old scripts | E1 | 0C.4 | RC-0-08 | ✅ Done |
 | 10 | Test gate specified | E3, E4 | 0C.5 | — | ✅ Done |
-| 11 | Prototype kept as a tagged reference; branch `lumiere-v1` ready | E1 | 0D.0 | — | ⬜ To do |
+| 11 | Prototype kept as a tagged reference; branch `lumiere-v1` ready | E1 | 0D.0 | — | 🟡 In progress |
 | 12 | Risky technologies measured (speech recognition, pronunciation, AI, phone budget, UI) | A4, A5, L3, T2–T4, T6 | 0D.1–0D.5 | AT-0-01 to AT-0-11 | ⬜ To do |
 
 *Goals* are IDs from [`GOALS.md`](../../GOALS.md); [`plan/02-traceability.md`](../02-traceability.md) shows every goal across all phases.
@@ -260,7 +260,7 @@ There are **two code bases** in this Unity project. Everything in the documents 
 | 0C.3 | Write the decision records | Planner | M | ✅ Done |
 | 0C.4 | Audit the old code | Planner | S | ✅ Done |
 | 0C.5 | Specify the test gate | Planner | S | ✅ Done |
-| 0D.0 | Prepare the reference and the branch | Author + implementer | S | ⬜ To do |
+| 0D.0 | Prepare the reference and the branch | Author + implementer | S | 🟡 In progress |
 | 0D.1 | Spike: speech recognition | Implementer | M | ⬜ To do |
 | 0D.2 | Spike: pronunciation analysis | Implementer | M | ⬜ To do |
 | 0D.3 | Spike: AI gateway | Implementer | M | ⬜ To do |
@@ -499,7 +499,7 @@ There are **two code bases** in this Unity project. Everything in the documents 
 
 #### 0D.0 · Prepare the reference and the branch
 
-`S` · Author + implementer · ⬜ To do
+`S` · Author + implementer · 🟡 In progress
 
 - **Why:** The prototype must be kept exactly as it is as a reference, and the new work needs its own branch. The Android spikes also need the short folder path, because Android builds broke on the long one.
 - **What to do:**
@@ -509,7 +509,7 @@ There are **two code bases** in this Unity project. Everything in the documents 
   - Create the branch `lumiere-v1` from the tag.
   - Move the project to a short folder path and check that it still opens and builds for Android.
 - **Example:** `git tag prototype-final` on the committed experiment; `git switch -c lumiere-v1 prototype-final`; project moved to `D:\Lumiere`; an Android build of the prototype succeeds there.
-- **Done when:** The tag and the branch exist; the prototype opens and runs from the tag at the short path.
+- **Done when:** The tag and the branch exist; the prototype opens and runs from the tag at the short path. (2026-12-22: prototype work and `docs/` committed, tag `prototype-final` made; still to do: push the tag, create the branch, move to the short path.)
 - **Tests:** — (checked by the planner: `git tag`, `git branch`, one Android build).
 - **From:** `adr/0001` · `ARCHITECTURE.md` §1 (How) · section 0.5 of this action plan
 
@@ -520,10 +520,11 @@ There are **two code bases** in this Unity project. Everything in the documents 
 - **Why:** Every answer can be spoken. If recognition is too slow or wrong on the phone, the whole voice design changes.
 - **What to do:**
   - Build a throw-away scene (in `Spikes/`, not in `Assets/Lumiere/`).
-  - Use sherpa-onnx recognition in two modes: expected words (choose among a few) and free dictation.
-  - Measure on PC and phone with the author's voice, following the protocol.
-- **Example:** Say 'kettle' with choices kettle, toaster, pan, jug — the result must come within 1 second on the phone.
-- **Done when:** Numbers recorded with the raw file; ADR 0008 proposes the model.
+  - Run two recognisers behind one small interface: on-device (sherpa-onnx, on the CPU) and online (OpenAI).
+  - Each in two modes: expected words (choose among a few) and free dictation.
+  - Measure on PC and the Pixel 10 with the author's recorded word and sentence sets from the spike kit, following the protocol.
+- **Example:** The recording of 'kettle' with choices kettle, toaster, pan, jug: on-device must answer within 1 second on the Pixel 10; the online result and its time are recorded next to it.
+- **Done when:** Numbers for both recognisers recorded with the raw files; ADR 0008 proposes the default and the fallback.
 - **Tests:** AT-0-01, AT-0-02, AT-0-03.
 - **From:** `plan/phase-0-define/README.md` §6 · `GOALS.md` A5, T2 · `ARCHITECTURE.md` §4 (Speech Input)
 
@@ -550,7 +551,7 @@ There are **two code bases** in this Unity project. Everything in the documents 
   - Send requests with a JSON schema; check every reply parses.
   - Measure sentence length and word level on 20 replies.
   - Test one action call ('make the text bigger').
-  - Switch provider by configuration.
+  - Switch provider by configuration — OpenAI is the only real provider for now, so prove the switch with a fake second provider.
 - **Example:** 'Make the text bigger' in ten different wordings should produce the right action at least nine times.
 - **Done when:** Numbers recorded; ADR 0010 proposes the gateway design and provider.
 - **Tests:** AT-0-07, AT-0-08, AT-0-09.
@@ -562,7 +563,7 @@ There are **two code bases** in this Unity project. Everything in the documents 
 
 - **Why:** Voice and recognition together could overheat the phone or slow it down.
 - **What to do:**
-  - Run a 3D first-person scene for 20 minutes with voice and recognition taking turns.
+  - Run a 3D first-person scene on the Pixel 10 for 20 minutes with voice and recognition taking turns, models on the CPU.
   - Record frame rate, memory and temperature.
 - **Example:** Target: at least 30 frames per second, no heat warning, memory under 1.8 GB.
 - **Done when:** Numbers recorded; ADR 0011 sets the budget.

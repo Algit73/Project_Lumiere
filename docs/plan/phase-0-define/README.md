@@ -129,10 +129,10 @@ Owner: **P** planner, **A** author, **I** implementer.
 | # | Step | Owner | Requirements | Done when |
 |---|---|---|---|---|
 | 0D.0 | Prepare the reference and the branch | A + I | The author decides what happens to the uncommitted prototype work on `tts-experiment` (commit it or discard it) and commits the new `docs/`; tag that state `prototype-final`; create the branch `lumiere-v1` from it; move the project to a short folder path (Android builds broke on the long one) | The tag and the branch exist; the prototype opens and runs from the tag at the short path |
-| 0D.1 | Speech recognition | I | On-device recognition (sherpa-onnx) in expected-word and dictation modes, PC and phone | Measurements meet or fail the thresholds below; ADR proposed |
+| 0D.1 | Speech recognition | I | On-device recognition (sherpa-onnx) **and** online recognition (OpenAI) in expected-word and dictation modes, PC and the Pixel 10 | Measurements meet or fail the thresholds below; ADR proposed |
 | 0D.2 | Pronunciation analysis | I | Pitch (for example YIN) and vowel formants (LPC) in plain C#; compare phoneme scoring options (on-device model vs online service) | Measurements; ADR proposed |
-| 0D.3 | AI gateway | I | Structured output with a JSON schema; language rule measured; one tool call; swap provider by configuration | Measurements; ADR proposed |
-| 0D.4 | Phone budget | I | Voice + recognition on the phone in a 3D scene for 20 minutes | Measurements; ADR proposed |
+| 0D.3 | AI gateway | I | Structured output with a JSON schema; language rule measured; one tool call; swap provider by configuration. **OpenAI is the only real provider for now**; the swap is proven with a fake second provider | Measurements; ADR proposed |
+| 0D.4 | Phone budget | I | Voice + recognition on the Pixel 10 in a 3D scene for 20 minutes, models on the CPU (the default) | Measurements; ADR proposed |
 | 0D.5 | UI per surface | I | UI Toolkit screen UI on PC, tablet and phone in both orientations | Screenshots per surface; ADR proposed |
 | 0D.6 | Later spikes | P | Questions for hands, detection, maps written into phase 5 | Done |
 
@@ -157,10 +157,12 @@ Phase 0 has no production code, so its "tests" are **review checks** for documen
 
 Thresholds are planner targets; if a spike misses one, the planner and author decide (change model, change design, or accept).
 
+**Decided 2026-12-22 (author):** the spike phone is the author's **Pixel 10** (Tensor G5: one Cortex-X4 at 3.78 GHz, five Cortex-A725, two Cortex-A520; 12 GB RAM; TPU). Every capability is planned with an **on-device and an online** implementation and the spikes measure both where both exist. **OpenAI is the only AI provider for now.** On-device models run on the **CPU** (the prototype's Kitten voice already ran near real time on the CPU with 4 threads); using the TPU (LiteRT with Google's Tensor SDK, in gated beta) is an optional later spike, not a requirement. The Pixel 10 is faster than the mid-range phone of goal T3, so a weaker reference phone is measured before sharing (phase 7). **Recordings:** the author records the word and sentence sets once (a script is in the spike kit); they stay on the author's PC, git-ignored, and are reused as a fixed test set whenever a model changes.
+
 | ID | Spike | Protocol | Pass threshold |
 |---|---|---|---|
-| AT-0-01 | Recognition, expected-word | 50 Home words, each said 3 times by the author, with 4 distractors each, PC and phone | ≥ 90% correct; ≤ 1.0 s from end of speech to result on the phone |
-| AT-0-02 | Recognition, dictation | 20 short sentences, author's voice | Word error rate ≤ 15% |
+| AT-0-01 | Recognition, expected-word | 50 Home words, each said 3 times by the author, with 4 distractors each; on-device and online; PC and Pixel 10 | ≥ 90% correct for each; on-device ≤ 1.0 s from end of speech to result on the phone; online latency recorded |
+| AT-0-02 | Recognition, dictation | 20 short sentences, author's voice; on-device and online | Word error rate ≤ 15% (each recorded; the better one becomes the default, the other the fallback) |
 | AT-0-03 | Recognition, resources | Model loaded on the phone | ≤ 300 MB extra memory; loads in ≤ 5 s |
 | AT-0-04 | Pitch | Synthetic tones 100–400 Hz, and 10 recorded words | Synthetic within ±2%; recorded curves plausible (reviewed) |
 | AT-0-05 | Vowel formants | Recorded long vowels /i/, /a/, /u/ by the author, 5 each | F1/F2 land in the expected regions for each vowel in ≥ 80% of samples |

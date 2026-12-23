@@ -7,6 +7,15 @@ Format:
 - Each release or working milestone should include `Added`, `Changed`, `Fixed`, and `Notes` when relevant.
 - Dates use `YYYY-MM-DD`.
 
+## [2026-12-22] Changed — Spike Device and Providers Decided; Prototype Tagged
+
+### Changed
+- Phase 0 §6 and the spikes: the spike phone is the Pixel 10; speech recognition is measured on-device (sherpa-onnx) and online (OpenAI); OpenAI is the only AI provider for now (the provider switch is proven with a fake); on-device models run on the CPU, the TPU is an optional later spike; a weaker reference phone is measured before sharing. Recordings of the author's voice are a fixed, git-ignored test set.
+- `ARCHITECTURE.md` §6: speech input names OpenAI as the online option.
+
+### Notes
+- Prototype committed (`1c034eb5`) and tagged `prototype-final` (step 0D.0, part).
+
 ## [2026-12-22] Added — "Before You Start" in Every Action Plan
 
 ### Added
