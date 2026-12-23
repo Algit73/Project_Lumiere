@@ -23,31 +23,8 @@ using OpenAI;
 /// </summary>
 public static class CharacterVoiceMap
 {
-    public static Voice GetVoice(CharacterProfile profile)
-    {
-        if (profile == null) return Voice.Alloy;
-
-        return (profile.ageRange, profile.gender) switch
-        {
-            (CharacterAgeRange.Child, CharacterGender.Male)    => Voice.Nova,
-            (CharacterAgeRange.Child, CharacterGender.Female)  => Voice.Shimmer,
-            (CharacterAgeRange.Child, _)                       => Voice.Nova,
-
-            (CharacterAgeRange.Teen, CharacterGender.Male)     => Voice.Echo,
-            (CharacterAgeRange.Teen, CharacterGender.Female)   => Voice.Nova,
-            (CharacterAgeRange.Teen, _)                        => Voice.Alloy,
-
-            (CharacterAgeRange.Adult, CharacterGender.Male)    => Voice.Onyx,
-            (CharacterAgeRange.Adult, CharacterGender.Female)  => Voice.Shimmer,
-            (CharacterAgeRange.Adult, _)                       => Voice.Alloy,
-
-            (CharacterAgeRange.Senior, CharacterGender.Male)   => Voice.Fable,
-            (CharacterAgeRange.Senior, CharacterGender.Female) => Voice.Fable,
-            (CharacterAgeRange.Senior, _)                      => Voice.Fable,
-
-            _ => Voice.Alloy
-        };
-    }
+    /// <summary>The character's voice on the selected speech engine — see <see cref="VoiceCast"/>.</summary>
+    public static Voice GetVoice(CharacterProfile profile) => VoiceCast.Resolve(profile);
 
     public static float GetPitch(CharacterProfile profile)
     {

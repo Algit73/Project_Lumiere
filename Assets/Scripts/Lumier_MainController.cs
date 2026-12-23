@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -101,7 +102,18 @@ public class Lumier_MainController : MonoBehaviour
 
         // Top up the Find-Object session pool (2 fully-prepared sessions: item, story, pre-baked
         // TTS audio) so tapping "Find Object" plays back instantly instead of waiting.
+        VoiceCast.Initialize(findGameRegistry); // every character's voice, fixed before anything is spoken
         FindObjectSessionPool.Initialize(findGameRegistry);
+
+        // Same for Word Naming: prepare its first rounds (story and speech) before the game is opened.
+        WordNamingSessionPool.Initialize(findGameRegistry, WordNamingGame.CollectItems());
+
+        // Make the filler phrases for every character's voice now (saved to disk, so only slow the first time).
+        FindObjectTask fillerHost = FindFirstObjectByType<FindObjectTask>();
+        if (fillerHost != null && findGameRegistry != null)
+            FillerVoiceCache.Prepare(fillerHost.FillerPhraseBank,
+                WordNamingTask.EligibleAgents()
+                    .Select(a => CharacterVoiceMap.GetVoice(findGameRegistry.GetProfile(a.characterID))));
 
         // Glow effect on the main button
         lumiere_glow_effect_init(lumiere_button);

@@ -262,6 +262,7 @@ public static class FindObjectSessionPool
     private class PersistedSession
     {
         public int schemaVersion;
+        public string voiceEngine;
         public string itemKey;
         public string characterId;
         public string characterLastUpdate;
@@ -281,7 +282,7 @@ public static class FindObjectSessionPool
     /// Bumped to 3 for story keywords (2026-11-01) — an older session's story was never asked for
     /// keywords, so it'd otherwise silently load with none.
     /// </summary>
-    private const int CurrentSchemaVersion = 3;
+    private const int CurrentSchemaVersion = 5; // 5: voices now chosen by VoiceCast
 
     private static async Task PersistAsync(FindObjectPreparedSession session)
     {
@@ -292,6 +293,7 @@ public static class FindObjectSessionPool
             var meta = new PersistedSession
             {
                 schemaVersion        = CurrentSchemaVersion,
+                voiceEngine          = TTSManager.Manager.EngineName,
                 itemKey              = session.Item.Key,
                 characterId          = session.Profile?.characterID ?? "",
                 characterLastUpdate  = session.CharacterLastUpdate ?? "",
@@ -306,7 +308,9 @@ public static class FindObjectSessionPool
             for (int i = 0; i < session.Lines.Count; i++)
             {
                 FindObjectPreparedLine line = session.Lines[i];
-                string audioFile = $"line_{i}.mp3";
+                // OpenAI audio is mp3, on-device audio is wav.
+                string extension = string.IsNullOrEmpty(line.SourceCachePath) ? ".mp3" : Path.GetExtension(line.SourceCachePath);
+                string audioFile = $"line_{i}{extension}";
 
                 if (!string.IsNullOrEmpty(line.SourceCachePath) && File.Exists(line.SourceCachePath))
                     File.Copy(line.SourceCachePath, Path.Combine(session.FolderPath, audioFile), overwrite: true);
@@ -369,6 +373,8 @@ public static class FindObjectSessionPool
             if (meta?.lines == null || meta.lines.Count == 0) return null;
             // Older sessions (saved before schemaVersion existed) deserialize this as 0 — also stale.
             if (meta.schemaVersion != CurrentSchemaVersion) return null;
+            // Saved with the other voice engine — regenerate so the story matches the live lines.
+            if (meta.voiceEngine != TTSManager.Manager.EngineName) return null;
 
             var game = new KitchenFindGame();
             KitchenFindGame.KitchenGameItem item = game.GetItemByKey(meta.itemKey);
@@ -414,10 +420,11 @@ public static class FindObjectSessionPool
         }
     }
 
-    private static async Task<AudioClip> LoadClipFromDiskAsync(string path)
+    internal static async Task<AudioClip> LoadClipFromDiskAsync(string path)
     {
         string url = "file://" + path.Replace("\\", "/");
-        using var www = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.MPEG);
+        AudioType type = path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ? AudioType.WAV : AudioType.MPEG;
+        using var www = UnityWebRequestMultimedia.GetAudioClip(url, type);
         var op = www.SendWebRequest();
         while (!op.isDone) await Task.Yield();
 
@@ -429,7 +436,7 @@ public static class FindObjectSessionPool
         return DownloadHandlerAudioClip.GetContent(www);
     }
 
-    private static void TryDeleteFolder(string dir)
+    internal static void TryDeleteFolder(string dir)
     {
         try
         {

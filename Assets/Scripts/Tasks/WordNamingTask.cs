@@ -38,6 +38,7 @@ public class WordNamingTask : MonoBehaviour
     private List<WordNamingItem> _options = new List<WordNamingItem>();
     private List<Message>        _conversation;
     private WordNamingGame.Mode  _mode;
+    private WordNamingPreparedRound _prepared; // this round's story and speech, if made ahead of time
 
     private List<DialogueLine> _lines = new List<DialogueLine>();
     private List<string>       _keywords;
@@ -86,7 +87,7 @@ public class WordNamingTask : MonoBehaviour
             return;
         }
 
-        _agent = PickAgent();
+        _agent = PickAgent(WordNamingSessionPool.ReadyProfiles(WordNamingGame.Mode.ChoiceAudio));
         if (_agent == null)
         {
             Debug.LogWarning("[WordNamingTask] No CharacterAgent found in the scene.");
@@ -95,9 +96,11 @@ public class WordNamingTask : MonoBehaviour
 
         _active     = true;
         _profile    = _host.CharacterRegistry != null ? _host.CharacterRegistry.GetProfile(_agent.characterID) : null;
+        VoiceCast.Initialize(_host.CharacterRegistry);
         _voice      = CharacterVoiceMap.GetVoice(_profile);
         _pitch      = CharacterVoiceMap.GetPitch(_profile);
         _roundIndex = 0;
+        FillerVoiceCache.Prepare(_host.FillerPhraseBank, _voice);
 
         _lumiereButton = GameObject.Find("Lumiere_Button");
         if (_lumiereButton != null) _lumiereButton.SetActive(false);
@@ -147,6 +150,19 @@ public class WordNamingTask : MonoBehaviour
 
         // Rotate the answer version each round; letters needs a word short enough to spell.
         _mode = (WordNamingGame.Mode)(_roundIndex % 3);
+
+        // A round prepared ahead of time (story and speech already made) starts without any wait.
+        _prepared = WordNamingSessionPool.TryTake(_profile?.characterID, _mode, _pool, _lastTarget?.Key);
+        if (_prepared != null)
+        {
+            _mode       = _prepared.Mode;
+            _target     = _prepared.Target;
+            _options    = _prepared.Options;
+            _lastTarget = _target;
+            _ = RunStoryAsync();
+            return;
+        }
+
         var candidates = _pool.Where(p => p != _lastTarget).ToList();
         if (_mode == WordNamingGame.Mode.Letters)
         {
@@ -166,23 +182,36 @@ public class WordNamingTask : MonoBehaviour
 
     private async System.Threading.Tasks.Task RunStoryAsync()
     {
-        List<WordNamingItem> distractors = _options.Where(o => o != _target).ToList();
-        _conversation = WordNamingGame.BuildInitialMessages(_target, distractors, _profile, _mode);
-
-        var fallback = new List<string>
+        WordNamingGame.Reply reply;
+        if (_prepared != null)
         {
-            "I am thinking of something special today.",
-            !string.IsNullOrWhiteSpace(_target.Description) ? _target.Description : "It is something you can find around the house.",
-            _mode == WordNamingGame.Mode.Letters
-                ? "Let me show you, then spell its name."
-                : "Let me show you, then pick its name."
-        };
-        WordNamingGame.Reply reply = await WordNamingGame.SendAsync(_conversation, fallback);
-        if (!_active) return;
+            _conversation = _prepared.Conversation;
+            reply = new WordNamingGame.Reply { Lines = _prepared.Lines, Keywords = _prepared.Keywords };
+            foreach (KeyValuePair<string, AudioClip> clip in _prepared.Clips)
+                TTSManager.Manager?.Preload(clip.Key, _voice, clip.Value);
+            _prepared = null;
+        }
+        else
+        {
+            List<WordNamingItem> distractors = _options.Where(o => o != _target).ToList();
+            _conversation = WordNamingGame.BuildInitialMessages(_target, distractors, _profile, _mode);
+            reply = await WordNamingGame.SendAsync(_conversation, WordNamingGame.FallbackLines(_target, _mode));
+            if (!_active) return;
+        }
 
         _keywords  = reply.Keywords;
         _lines     = reply.Lines.Select(l => new DialogueLine { speakerName = SpeakerName, text = l }).ToList();
         _lineIndex = 0;
+
+        // Prepare every other line of this round now, so Next never waits for speech: the rest of the
+        // intro, the success line, then the answer names (spoken when tapped). The first line is spoken live.
+        var ahead = new List<string>(reply.Lines.Skip(1));
+        ahead.Add(WordNamingGame.SuccessLine(_target));
+        ahead.AddRange(_options.Select(o => o.Name));
+        TTSManager.Manager?.Prefetch(ahead, _voice);
+
+        // Start preparing the next round for this character while this one is played.
+        WordNamingSessionPool.RequestAhead(_profile, (WordNamingGame.Mode)((_roundIndex + 1) % 3), _pool, _target.Key);
 
         _navUI.OnPrevious   = OnPrev;
         _navUI.OnNext       = OnNext;
@@ -288,7 +317,7 @@ public class WordNamingTask : MonoBehaviour
     {
         _busy = true;
         _choices.SetInteractable(false);
-        PlayLines(new List<string> { $"Yes, that's right: {_target.Name}! Well done." },
+        PlayLines(new List<string> { WordNamingGame.SuccessLine(_target) },
                   () =>
                   {
                       _navUI.Hide();
@@ -308,10 +337,17 @@ public class WordNamingTask : MonoBehaviour
     private async System.Threading.Tasks.Task RunWrongAsync(string wrongAnswer)
     {
         _conversation.Add(WordNamingGame.BuildWrongMessage(_target, wrongAnswer));
+
+        // Cover the wait for the AI's reply with a short filler in this character's voice.
+        FillerPhraseBankSO fillers = _host != null ? _host.FillerPhraseBank : null;
+        if (fillers != null) _bubble?.ShowHelperStitchedFiller(fillers.wrongGuessPhrases.PickRandomPhrases());
+
         WordNamingGame.Reply reply = await WordNamingGame.SendAsync(
             _conversation,
             new List<string> { "That's not quite it. Listen again and try once more." });
         if (!_active) return;
+        while (_bubble != null && _bubble.IsFillerPlaying) await System.Threading.Tasks.Task.Yield(); // let the filler finish
+        _bubble?.HideHelper();
         PlayLines(reply.Lines, () => { _choices.SetInteractable(true); _busy = false; });
     }
 
@@ -326,6 +362,7 @@ public class WordNamingTask : MonoBehaviour
 
     private void PlayLines(List<string> lines, System.Action onComplete)
     {
+        TTSManager.Manager?.Prefetch(lines.Skip(1), _voice); // the first line is spoken live
         if (_linesRoutine != null) StopCoroutine(_linesRoutine);
         _linesRoutine = StartCoroutine(PlayLinesRoutine(lines, onComplete));
     }
@@ -440,7 +477,8 @@ public class WordNamingTask : MonoBehaviour
         else teardown();
     }
 
-    private static CharacterAgent PickAgent()
+    /// <summary>Characters in the scene that may host this game (shared with the preparation pool).</summary>
+    public static CharacterAgent[] EligibleAgents()
     {
         CharacterAgent[] all = FindObjectsByType<CharacterAgent>(FindObjectsSortMode.None)
             .Where(a => a != null && a.gameObject.activeInHierarchy).ToArray();
@@ -448,7 +486,16 @@ public class WordNamingTask : MonoBehaviour
             .Where(a => a.eligibleTaskTypes == null || a.eligibleTaskTypes.Count == 0 ||
                         a.eligibleTaskTypes.Contains(TaskType.Name))
             .ToArray();
-        CharacterAgent[] pool = eligible.Length > 0 ? eligible : all;
+        return eligible.Length > 0 ? eligible : all;
+    }
+
+    private static CharacterAgent PickAgent(HashSet<string> preferredIds)
+    {
+        CharacterAgent[] pool = EligibleAgents();
+
+        // Prefer a character whose first round was already prepared.
+        CharacterAgent[] prepared = pool.Where(a => preferredIds != null && preferredIds.Contains(a.characterID)).ToArray();
+        if (prepared.Length > 0) pool = prepared;
         return pool.Length == 0 ? null : pool[Random.Range(0, pool.Length)];
     }
 }

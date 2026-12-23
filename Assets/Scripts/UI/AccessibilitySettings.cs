@@ -15,6 +15,8 @@ public static class AccessibilitySettings
     private const string FontSizeKey       = "Lumiere_Accessibility_FontSize";
     private const string TextColorKey      = "Lumiere_Accessibility_TextColor";
     private const string BackgroundColorKey = "Lumiere_Accessibility_BackgroundColor";
+    private const string OnDeviceVoiceKey  = "Lumiere_Voice_OnDevice"; // older setting, read once to migrate
+    private const string VoiceEngineKey    = "Lumiere_Voice_Engine";
 
     public const float MinFontSize = 12f;
     public const float MaxFontSize = 28f;
@@ -22,6 +24,8 @@ public static class AccessibilitySettings
     public static float FontSize       { get; private set; } = 16f;
     public static Color TextColor      { get; private set; } = Color.white;
     public static Color BackgroundColor { get; private set; } = new Color(0.08f, 0.08f, 0.14f, 0.93f);
+    /// <summary>Name of the selected speech engine (see <see cref="TTSManager.EngineNames"/>). On-device Kitten by default.</summary>
+    public static string VoiceEngine { get; private set; } = "kitten";
 
     /// <summary>Fired whenever any setting changes — SpeechBubbleUI re-applies itself from this.</summary>
     public static event Action OnChanged;
@@ -50,8 +54,19 @@ public static class AccessibilitySettings
         OnChanged?.Invoke();
     }
 
+    public static void SetVoiceEngine(string engineName)
+    {
+        VoiceEngine = engineName;
+        PlayerPrefs.SetString(VoiceEngineKey, engineName);
+        PlayerPrefs.Save();
+        OnChanged?.Invoke();
+    }
+
     private static void Load()
     {
+        if (PlayerPrefs.HasKey(VoiceEngineKey)) VoiceEngine = PlayerPrefs.GetString(VoiceEngineKey);
+        else if (PlayerPrefs.HasKey(OnDeviceVoiceKey)) VoiceEngine = PlayerPrefs.GetInt(OnDeviceVoiceKey) == 1 ? "kitten" : "openai";
+
         if (PlayerPrefs.HasKey(FontSizeKey))
             FontSize = PlayerPrefs.GetFloat(FontSizeKey);
 

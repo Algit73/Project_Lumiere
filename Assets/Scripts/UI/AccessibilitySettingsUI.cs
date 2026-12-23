@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -108,7 +109,7 @@ public class AccessibilitySettingsUI : MonoBehaviour
         RectTransform cardRT = cardGO.GetComponent<RectTransform>();
         cardRT.anchorMin = cardRT.anchorMax = new Vector2(0.5f, 0.5f);
         cardRT.pivot = new Vector2(0.5f, 0.5f);
-        cardRT.sizeDelta = new Vector2(420f, 360f);
+        cardRT.sizeDelta = new Vector2(420f, 450f);
         Image cardImg = cardGO.AddComponent<Image>();
         cardImg.color = new Color(0.12f, 0.12f, 0.16f, 0.98f);
         // Swallow clicks so tapping inside the card doesn't fall through to the backdrop's Close()
@@ -126,6 +127,43 @@ public class AccessibilitySettingsUI : MonoBehaviour
 
         y = AddSectionLabel(cardGO.transform, "Background Color", y);
         y = AddSwatchRow(cardGO.transform, y, BackgroundSwatches, AccessibilitySettings.SetBackgroundColor);
+
+        y = AddSectionLabel(cardGO.transform, "Voice", y);
+        AddVoiceToggle(cardGO.transform, y);
+    }
+
+    private void AddVoiceToggle(Transform parent, float y)
+    {
+        GameObject go = MakeChild("VoiceToggle", parent);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(0f, y);
+        rt.sizeDelta = new Vector2(-40f, 40f);
+
+        go.AddComponent<Image>().color = new Color(0.25f, 0.25f, 0.35f, 1f);
+        Button btn = go.AddComponent<Button>();
+
+        GameObject lblGO = MakeChild("Label", go.transform);
+        RectTransform lblRT = lblGO.GetComponent<RectTransform>();
+        lblRT.anchorMin = Vector2.zero; lblRT.anchorMax = Vector2.one;
+        lblRT.offsetMin = lblRT.offsetMax = Vector2.zero;
+        TextMeshProUGUI tmp = lblGO.AddComponent<TextMeshProUGUI>();
+        tmp.fontSize = 16f;
+        tmp.color = Color.white;
+        tmp.alignment = TextAlignmentOptions.Center;
+
+        void Refresh() => tmp.text = TTSManager.DisplayNameOf(AccessibilitySettings.VoiceEngine);
+        Refresh();
+        btn.onClick.AddListener(() =>
+        {
+            // Each press selects the next speech engine in the list.
+            var names = TTSManager.EngineNames;
+            int next = (names.ToList().IndexOf(AccessibilitySettings.VoiceEngine) + 1) % names.Count;
+            AccessibilitySettings.SetVoiceEngine(names[next]);
+            Refresh();
+        });
     }
 
     private float AddTitle(Transform parent, string text, float y)

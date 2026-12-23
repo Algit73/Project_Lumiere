@@ -117,6 +117,9 @@ public class SpeechBubbleUI : MonoBehaviour
     private SinusoidalGlowEffect _thinkingGlow;
     private Coroutine           _fillerCoroutine;
 
+    /// <summary>True while a stitched filler is still playing.</summary>
+    public bool IsFillerPlaying => _fillerCoroutine != null;
+
     [Header("Character Face PiP (hosted here so it positions relative to the bubble, fraction of screen size)")]
     [Tooltip("Gap between the bubble panel's left edge and the face PiP, as a fraction of screen width.")]
     [SerializeField, Range(0f, 0.1f)] private float facePiPGapFrac = 0.012f;
@@ -487,7 +490,11 @@ public class SpeechBubbleUI : MonoBehaviour
 
         foreach (FillerPhrase phrase in phrases)
         {
-            AudioClip clip = phrase.GetClip(voiceId);
+            // On-device voice: only clips made in that voice. The recorded ones are OpenAI voices and would not
+            // match, so a phrase that is not ready yet is skipped.
+            AudioClip clip = TTSManager.Manager.UsesOnDeviceVoice
+                ? FillerVoiceCache.TryGet(_voice, phrase.text)
+                : phrase.GetClip(voiceId);
             if (clip == null) continue;
 
             _helperAudioSource.Stop();

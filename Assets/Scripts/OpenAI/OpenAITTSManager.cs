@@ -87,6 +87,13 @@ public class OpenAITTSManager : MonoBehaviour
     /// <summary>True while fetching speech audio (live SpeakAsync in flight) or while it's actually playing.</summary>
     public bool IsPlaying => _isFetching || (audioSource != null && audioSource.isPlaying);
 
+    /// <summary>Cancels a line being fetched and stops playback.</summary>
+    public void Stop()
+    {
+        ttsCts?.Cancel();
+        if (audioSource != null) audioSource.Stop();
+    }
+
     /// <summary>
     /// Synthesizes speech audio WITHOUT playing it, for background pre-warming
     /// (see <see cref="FindObjectSessionPool"/>). Returns the decoded clip plus the
@@ -159,6 +166,10 @@ public class OpenAITTSManager : MonoBehaviour
             audioSource.pitch = pitch;
             audioSource.clip = clip;
             audioSource.Play();
+        }
+        catch (OperationCanceledException)
+        {
+            // Replaced by a newer line, or stopped.
         }
         catch (Exception ex)
         {

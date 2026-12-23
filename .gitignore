@@ -63,6 +63,7 @@ sysinfo.txt
 
 # Full Android Studio export folder (generated)
 Android_Export/
+Android_Export_old_unity2022/
 
 # Android export generated build outputs
 Android_Export/**/build/

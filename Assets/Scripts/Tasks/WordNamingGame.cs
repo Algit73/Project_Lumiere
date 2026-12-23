@@ -148,7 +148,18 @@ Respond ONLY with this JSON - no extra commentary, no markdown fences:
     {
         public List<string> Lines;
         public List<string> Keywords;
+        /// <summary>True when the AI request failed and the built-in lines were used instead.</summary>
+        public bool FromFallback;
     }
+
+    public static string SuccessLine(WordNamingItem target) => $"Yes, that's right: {target.Name}! Well done.";
+
+    public static List<string> FallbackLines(WordNamingItem target, Mode mode) => new List<string>
+    {
+        "I am thinking of something special today.",
+        !string.IsNullOrWhiteSpace(target.Description) ? target.Description : "It is something you can find around the house.",
+        mode == Mode.Letters ? "Let me show you, then spell its name." : "Let me show you, then pick its name."
+    };
 
     public static async Task<Reply> SendAsync(List<Message> conversation, List<string> fallbackLines)
     {
@@ -167,7 +178,7 @@ Respond ONLY with this JSON - no extra commentary, no markdown fences:
         {
             Debug.LogError($"[WordNamingGame] Request failed: {e.Message}");
         }
-        return new Reply { Lines = fallbackLines };
+        return new Reply { Lines = fallbackLines, FromFallback = true };
     }
 
     private static string Meta(Interactive it, string key)

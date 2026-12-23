@@ -262,6 +262,7 @@ public class FindObjectTask : MonoBehaviour
     public bool ExternalTaskOwnsHud { get; set; }
 
     public CharacterProfileSO CharacterRegistry => characterRegistry;
+    public FillerPhraseBankSO FillerPhraseBank   => fillerPhraseBank;
     public Transform NpcStagingPoint => npcStagingPoint;
 
     /// <summary>The scene's HUD_Selected_Objects (card display), resolved and cached; null if absent.</summary>
@@ -413,9 +414,11 @@ public class FindObjectTask : MonoBehaviour
                 // CharacterVoiceMap. The pooled story's pre-baked audio was already synthesized with
                 // this same mapping in FindObjectSessionPool, so this doesn't change how that
                 // sounds, just everything spoken live from here on.
+                VoiceCast.Initialize(characterRegistry);
                 OpenAI.Voice liveVoice = CharacterVoiceMap.GetVoice(CurrentProfile);
                 float        livePitch = CharacterVoiceMap.GetPitch(CurrentProfile);
                 _bubble.SetVoice(liveVoice, livePitch);
+                FillerVoiceCache.Prepare(fillerPhraseBank, liveVoice); // fillers in this character's on-device voice
                 Debug.Log($"[FindObjectTask] Live bubble voice for '{CurrentProfile?.displayName ?? "(no profile)"}' " +
                           $"(age={CurrentProfile?.ageRange}, gender={CurrentProfile?.gender}, " +
                           $"creature={CurrentProfile?.creatureType}) -> voice '{liveVoice.Id}', pitch {livePitch}");
