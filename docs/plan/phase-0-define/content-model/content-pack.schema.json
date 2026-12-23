@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lumiere.local/schemas/content-pack.schema.json",
+  "title": "Lumiere content pack",
+  "description": "One scenario's content: places, entities, lexicon entries, activities, texts and dialogue scripts. Authored as ScriptableObjects in Unity and exported/validated as this JSON shape (step 0C.1).",
+  "type": "object",
+  "required": ["schemaVersion", "scenario"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "scenario": { "$ref": "#/$defs/scenario" },
+    "places": { "type": "array", "items": { "$ref": "#/$defs/place" } },
+    "entities": { "type": "array", "items": { "$ref": "#/$defs/entity" } },
+    "lexicon": { "type": "array", "items": { "$ref": "#/$defs/lexiconEntry" } },
+    "activities": { "type": "array", "items": { "$ref": "#/$defs/activityDefinition" } },
+    "texts": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+    "dialogues": { "type": "array", "items": { "$ref": "#/$defs/dialogueScript" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$", "description": "Stable id, lower case, dots or hyphens (e.g. home.kitchen.kettle)" },
+    "ageGroup": { "enum": ["young-child", "child", "teen", "adult", "older-adult"] },
+    "ageSuitability": { "type": "array", "items": { "$ref": "#/$defs/ageGroup" }, "minItems": 1, "uniqueItems": true, "description": "Who this content suits — separate from difficulty (EXPERIENCE.md §1)" },
+    "level": { "type": "integer", "minimum": 1, "maximum": 6, "description": "Language level 1 (sounds, single words) … 6 (news, open conversation)" },
+    "skill": { "enum": ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"] },
+    "assetRef": { "type": "string", "description": "Unity asset address (Addressables key) or relative path" },
+    "view": { "enum": ["3d", "first-person", "ar", "real", "headset"] },
+    "tags": {
+      "type": "object", "required": ["age", "level"], "additionalProperties": false,
+      "properties": { "age": { "$ref": "#/$defs/ageSuitability" }, "level": { "$ref": "#/$defs/level" } }
+    },
+
+    "scenario": {
+      "type": "object", "required": ["id", "name", "tags", "places"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "tags": { "$ref": "#/$defs/tags" },
+        "places": { "type": "array", "items": { "$ref": "#/$defs/id" }, "minItems": 1 },
+        "views": { "type": "array", "items": { "$ref": "#/$defs/view" } }
+      }
+    },
+
+    "place": {
+      "type": "object", "required": ["id", "name", "scene", "entities"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "scene": { "$ref": "#/$defs/assetRef", "description": "Scene or set used for this place" },
+        "anchor": { "type": "string", "description": "Name of the anchor transform in the scene" },
+        "realWorldScale": { "type": "number", "exclusiveMinimum": 0, "description": "Metres per unit at life size" },
+        "tabletopScale": { "type": "number", "exclusiveMinimum": 0, "description": "Scale when placed on a table in AR or XR" },
+        "entities": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+
+    "entity": {
+      "type": "object", "required": ["id", "kind", "name", "lexicon", "place", "tags"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["item", "character", "landmark"] },
+        "name": { "type": "string", "description": "Display name" },
+        "lexicon": { "$ref": "#/$defs/id", "description": "The lexicon entry that names it" },
+        "place": { "$ref": "#/$defs/id" },
+        "model": { "$ref": "#/$defs/assetRef" },
+        "description": { "type": "string", "description": "One short aphasia-friendly sentence" },
+        "use": { "type": "string", "description": "What it is for (cue step 1)" },
+        "affordances": { "type": "array", "items": { "enum": ["select", "inspect", "pick-up", "open", "use", "switch-on", "put-down", "talk"] }, "uniqueItems": true },
+        "parts": { "type": "array", "items": { "type": "object", "required": ["name", "lexicon"], "additionalProperties": false,
+          "properties": { "name": { "type": "string" }, "lexicon": { "$ref": "#/$defs/id" }, "node": { "type": "string", "description": "Child transform in the model" } } } },
+        "character": { "$ref": "#/$defs/character" },
+        "tags": { "$ref": "#/$defs/tags" }
+      },
+      "allOf": [ { "if": { "properties": { "kind": { "const": "character" } } }, "then": { "required": ["character"] } } ]
+    },
+
+    "character": {
+      "type": "object", "required": ["ageRange", "gender", "creature", "bio"], "additionalProperties": false,
+      "properties": {
+        "ageRange": { "enum": ["child", "teen", "adult", "senior"] },
+        "gender": { "enum": ["male", "female", "unspecified"] },
+        "creature": { "enum": ["human", "cat", "dog", "other"] },
+        "creatureDetail": { "type": "string" },
+        "bio": { "type": "string" },
+        "personality": { "type": "array", "items": { "type": "string" } },
+        "roles": { "type": "array", "items": { "type": "string" }, "description": "Roles it can play in dialogues (e.g. bank-employee)" }
+      }
+    },
+
+    "lexiconEntry": {
+      "type": "object", "required": ["id", "word", "partOfSpeech", "phonemes", "syllables", "stress", "firstSound", "category", "frequencyBand", "definitions", "tags"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "word": { "type": "string" },
+        "partOfSpeech": { "enum": ["noun", "verb", "adjective", "adverb", "phrase", "name", "number", "other"] },
+        "phonemes": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "IPA phonemes, one per item" },
+        "syllables": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "stress": { "type": "integer", "minimum": 0, "description": "Index of the stressed syllable" },
+        "firstSound": { "type": "string", "description": "First phoneme as said in a cue (e.g. /k/)" },
+        "category": { "type": "string" },
+        "attributes": { "type": "object", "additionalProperties": { "type": "string" }, "description": "colour, shape, material, size…" },
+        "frequencyBand": { "type": "integer", "minimum": 1, "maximum": 5, "description": "1 very common … 5 rare" },
+        "concreteness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "definitions": { "type": "object", "minProperties": 1, "propertyNames": { "pattern": "^[1-6]$" }, "additionalProperties": { "type": "string" }, "description": "Simple definition per level" },
+        "related": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "picture": { "$ref": "#/$defs/assetRef" },
+        "model": { "$ref": "#/$defs/assetRef" },
+        "personal": { "type": "boolean", "default": false },
+        "tags": { "$ref": "#/$defs/tags" }
+      }
+    },
+
+    "activityDefinition": {
+      "type": "object", "required": ["id", "type", "skills", "modes", "levels", "rounds", "items", "tags"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["naming", "show-me", "find", "match", "sort", "story", "manipulate", "reading", "say-it", "role-play", "level-check"] },
+        "title": { "type": "string" },
+        "skills": { "type": "object", "required": ["primary"], "additionalProperties": false,
+          "properties": { "primary": { "$ref": "#/$defs/skill" }, "also": { "type": "array", "items": { "$ref": "#/$defs/skill" } } } },
+        "modes": { "type": "array", "items": { "enum": ["producing", "understanding"] }, "minItems": 1, "uniqueItems": true },
+        "levels": { "type": "array", "items": { "$ref": "#/$defs/level" }, "minItems": 1, "uniqueItems": true },
+        "rounds": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "answerTypes": { "type": "array", "items": { "enum": ["tap", "picture", "text", "voice", "hand"] }, "uniqueItems": true, "default": ["tap", "picture", "text", "voice"] },
+        "choices": { "type": "integer", "minimum": 2, "maximum": 8, "description": "Number of choices shown, where choices are used" },
+        "items": { "type": "object", "additionalProperties": false, "description": "Which content the rounds draw from",
+          "properties": {
+            "places": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+            "entities": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+            "categories": { "type": "array", "items": { "type": "string" } },
+            "texts": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+            "dialogues": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+          } },
+        "cueLadder": { "type": "array", "items": { "enum": ["use", "category-place", "first-sound", "first-syllable", "whole-word"] }, "uniqueItems": true,
+          "default": ["use", "category-place", "first-sound", "first-syllable", "whole-word"] },
+        "prompts": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Prompt template ids in the AI gateway, plus fixed fallback lines" },
+        "tags": { "$ref": "#/$defs/tags" }
+      }
+    },
+
+    "text": {
+      "type": "object", "required": ["id", "title", "kind", "source", "sentences", "tags"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string" },
+        "kind": { "enum": ["letters", "words", "sentences", "everyday", "story", "magazine", "news"] },
+        "source": { "enum": ["own", "ai-reviewed", "licensed"] },
+        "licence": { "type": "string" },
+        "topics": { "type": "array", "items": { "type": "string" } },
+        "sensitive": { "type": "boolean", "default": false, "description": "Hidden by default when true" },
+        "sentences": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["text"], "additionalProperties": false,
+          "properties": { "text": { "type": "string" }, "words": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "Lexicon ids of key words, for tap-a-word" } } } },
+        "questions": { "type": "array", "items": { "type": "object", "required": ["type", "prompt", "answer"], "additionalProperties": false,
+          "properties": { "type": { "enum": ["yes-no", "choice", "order", "tell-back"] }, "prompt": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } },
+            "answer": { "type": ["string", "array", "boolean"] } } } },
+        "tags": { "$ref": "#/$defs/tags" }
+      }
+    },
+
+    "dialogueScript": {
+      "type": "object", "required": ["id", "title", "place", "roles", "goal", "steps", "tags"], "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string" },
+        "place": { "$ref": "#/$defs/id" },
+        "roles": { "type": "object", "required": ["user", "character"], "additionalProperties": false,
+          "properties": { "user": { "type": "string" }, "character": { "type": "string" }, "characterEntity": { "$ref": "#/$defs/id" }, "switchable": { "type": "boolean" } } },
+        "goal": { "type": "object", "required": ["text", "slots"], "additionalProperties": false,
+          "properties": { "text": { "type": "string" }, "slots": { "type": "array", "items": { "type": "object", "required": ["name", "type"], "additionalProperties": false,
+            "properties": { "name": { "type": "string" }, "type": { "enum": ["amount", "item", "name", "time", "place", "yes-no", "free"] }, "value": {}, "required": { "type": "boolean", "default": true } } } } } },
+        "scaffolds": { "type": "array", "items": { "enum": ["sentences", "key-words", "free"] }, "default": ["sentences", "key-words", "free"] },
+        "steps": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["id", "speaker"], "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string" },
+            "speaker": { "enum": ["character", "user"] },
+            "line": { "type": "string", "description": "Fixed line (shown and spoken)" },
+            "aiPrompt": { "type": "string", "description": "Prompt template id when the line is generated" },
+            "fills": { "type": "array", "items": { "type": "string" }, "description": "Slots this user turn should fill" },
+            "choices": { "type": "array", "items": { "type": "string" }, "description": "Sentences offered at the 'sentences' scaffold" },
+            "keyWords": { "type": "array", "items": { "type": "string" } },
+            "next": { "type": "string" }
+          } } },
+        "success": { "type": "object", "required": ["allSlots"], "additionalProperties": false, "properties": { "allSlots": { "type": "boolean" }, "endStep": { "type": "string" } } },
+        "tags": { "$ref": "#/$defs/tags" }
+      }
+    }
+  }
+}

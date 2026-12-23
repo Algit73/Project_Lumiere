@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumiere Wireframes</title>
+<style>
+  /* Low-fidelity wireframe kit: greys only, labels; design notes in the red strip below each screen.
+     Open as wireframes.html?screen=<id>&surface=<pc|tablet-l|tablet-p|portrait|landscape|headset>
+     Rendered to PNG by docs/Design/wireframes/render.sh into docs/Design/mocks/. */
+  :root { --ink:#2b2d33; --mid:#8a8d95; --line:#b9bcc3; --fill:#e9eaed; --fill2:#f5f5f7; --paper:#ffffff; --note:#c0392b; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--paper); color:var(--ink); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .frame { position:relative; overflow:hidden; background:var(--paper); }
+  .view3d { background:repeating-linear-gradient(135deg,#eceef1 0 14px,#e3e5e9 14px 28px); border:2px solid var(--line); border-radius:14px; position:relative; overflow:hidden; }
+  .label { position:absolute; top:8px; left:10px; font-size:12px; color:var(--mid); text-transform:uppercase; letter-spacing:.05em; }
+  .obj { position:absolute; display:grid; place-items:center; width:92px; height:78px; border:2px dashed var(--mid); border-radius:10px; background:#fff; font-size:12px; color:var(--mid); }
+  .obj.target { border:3px solid var(--ink); color:var(--ink); }
+  .char { position:absolute; width:70px; height:120px; border:2px solid var(--mid); border-radius:35px 35px 12px 12px; background:#fff; display:grid; place-items:center; font-size:12px; color:var(--mid); }
+  .bubble { position:absolute; background:#fff; border:2px solid var(--ink); border-radius:14px; padding:8px 12px; font-size:15px; max-width:250px; }
+  .panel { display:flex; flex-direction:column; gap:10px; padding:14px; }
+  .prompt { font-size:20px; font-weight:700; }
+  .sub { color:var(--mid); font-size:13px; }
+  .choices { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .choice { border:2px solid var(--line); background:#fff; border-radius:14px; min-height:60px; display:grid; place-items:center; font-size:17px; }
+  .inputrow { display:flex; gap:10px; align-items:stretch; }
+  .text { flex:1; border:2px solid var(--line); border-radius:14px; background:#fff; min-height:54px; display:flex; align-items:center; padding:0 14px; color:var(--mid); }
+  .mic { width:72px; min-height:54px; border:3px solid var(--ink); border-radius:16px; display:grid; place-items:center; font-weight:700; background:#fff; }
+  .mic.big { width:100%; min-height:66px; }
+  .btnrow { display:flex; gap:10px; flex-wrap:wrap; }
+  .btn { flex:1; border:2px solid var(--ink); border-radius:14px; min-height:50px; display:grid; place-items:center; font-weight:600; background:#fff; padding:0 10px; text-align:center; }
+  .btn.soft { border-color:var(--line); }
+  .btn.on { background:var(--fill); }
+  .orb { position:absolute; width:64px; height:64px; border-radius:50%; border:3px solid var(--ink); background:radial-gradient(circle at 35% 35%,#fff,#d7d9de); display:grid; place-items:center; font-size:10px; text-align:center; z-index:4; }
+  .orb::after { content:""; position:absolute; inset:-10px; border-radius:50%; border:2px dashed var(--line); }
+  .orb.offer::after { border:3px solid var(--ink); inset:-14px; }
+  .orbtip { position:absolute; background:#fff; border:2px solid var(--ink); border-radius:14px; padding:6px 10px; font-size:14px; z-index:5; white-space:nowrap; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:2px solid var(--line); font-size:14px; }
+  .dots { display:flex; gap:6px; } .dots i { width:10px; height:10px; border-radius:50%; background:var(--line); display:block; } .dots i.on { background:var(--ink); }
+  .meter { height:10px; border-radius:5px; background:linear-gradient(90deg,var(--ink) 0 55%,var(--line) 55%); }
+  .curve { height:80px; border:2px solid var(--line); border-radius:12px; background:#fff; position:relative; }
+  .curve svg { position:absolute; inset:0; width:100%; height:100%; }
+  .card { border:2px solid var(--line); border-radius:14px; background:#fff; padding:12px; }
+  .card.hi { border:3px solid var(--ink); }
+  .row { display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid var(--line); padding:7px 0; }
+  .row:last-child { border-bottom:none; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tile { border:2px solid var(--line); border-radius:14px; background:#fff; padding:10px; min-height:66px; }
+  .tile b { display:block; }
+  .check { display:inline-block; width:18px; height:18px; border:2px solid var(--ink); border-radius:5px; margin-right:6px; vertical-align:-3px; }
+  .check.done { background:var(--ink); }
+  .bar { height:10px; border-radius:5px; background:var(--line); position:relative; } .bar i { position:absolute; left:0; top:0; bottom:0; border-radius:5px; background:var(--ink); }
+  .slider { height:8px; border-radius:4px; background:var(--line); position:relative; margin:10px 0; } .slider i { position:absolute; top:-7px; width:22px; height:22px; border-radius:50%; background:#fff; border:3px solid var(--ink); }
+  .msg { border-radius:14px; padding:8px 12px; max-width:85%; border:2px solid var(--line); background:#fff; }
+  .msg.me { align-self:flex-end; background:var(--fill); }
+  .msg.lu { align-self:flex-start; border-color:var(--ink); }
+  .reading { font-size:20px; line-height:1.6; } .reading mark { background:var(--fill); outline:2px solid var(--ink); border-radius:4px; padding:0 3px; }
+  .title { position:absolute; left:10px; bottom:6px; font-size:11px; color:var(--mid); z-index:6; }
+  .strip { height:90px; border-top:2px solid var(--note); padding:8px 12px; font-size:12.5px; color:var(--note); overflow:hidden; }
+  .strip ol { margin:0; padding-left:18px; } .strip li { margin:1px 0; }
+  .room { background:linear-gradient(#f3f3f5 0 55%,#e2e2e6 55%); }
+  .table { position:absolute; left:18%; right:30%; bottom:12%; height:30%; background:#d6d7dc; border:2px solid var(--mid); border-radius:50% 50% 12px 12px / 30% 30% 12px 12px; }
+  .diorama { position:absolute; left:20%; right:36%; bottom:26%; height:36%; border:2px solid var(--ink); border-radius:10px; background:repeating-linear-gradient(135deg,#eceef1 0 12px,#e3e5e9 12px 24px); }
+  .wpanel { position:absolute; right:4%; top:8%; width:31%; transform:perspective(900px) rotateY(-14deg); border:2px solid var(--ink); border-radius:16px; background:#fff; box-shadow:0 6px 0 #0001; max-height:82%; overflow:hidden; }
+  .wpanel.center { left:28%; right:auto; width:44%; transform:none; top:4%; }
+  .camera { background: linear-gradient(#cfd2d6 0 48%, #bfc3c8 48%), repeating-linear-gradient(90deg,#0000 0 40px,#0000000a 40px 41px); }
+  .realtable { position:absolute; background:#a9adb3; border:2px solid #7f838a; border-radius:50% 50% 14px 14px / 26% 26% 14px 14px; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:#fff; border-top:2px solid var(--ink); border-radius:18px 18px 0 0; }
+  .arbadge { position:absolute; top:10px; right:10px; background:#fff; border:2px solid var(--ink); border-radius:999px; padding:4px 10px; font-size:13px; font-weight:600; z-index:6; }
+  .fphint { position:absolute; left:10px; bottom:10px; right:10px; text-align:center; font-size:12px; color:var(--ink); background:#ffffffd9; border:1.5px solid var(--line); border-radius:10px; padding:4px 6px; }
+  .reticle { position:absolute; width:18px; height:18px; border:3px solid var(--ink); border-radius:50%; }
+</style>
+</head>
+<body>
+<div class="frame" id="frame"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const screen = q.get("screen") || "naming-round";
+const surface = q.get("surface") || "portrait";
+const SIZES = { "phone-ar":[390,844], "tablet-ar":[1280,800], pc:[1280,800], "tablet-l":[1280,800], "tablet-p":[800,1280], portrait:[390,844], landscape:[844,390], headset:[1280,720] };
+
+const curve = `<div class="curve"><svg viewBox="0 0 300 80" preserveAspectRatio="none">
+  <path d="M10 55 C 60 18, 110 18, 150 40 S 240 68, 290 36" fill="none" stroke="#8a8d95" stroke-width="3" stroke-dasharray="6 5"/>
+  <path d="M10 58 C 60 28, 110 24, 150 47 S 240 64, 290 44" fill="none" stroke="#2b2d33" stroke-width="3"/></svg></div>`;
+const chat = `<div class="inputrow"><div class="text">Type to Lumiere…</div><div class="mic">MIC</div></div>`;
+const closeup = (bubble) => `<div class="label">3D view · close-up</div>
+  <div class="obj target" style="left:40%;top:38%;width:120px;height:100px">kettle</div>
+  ${bubble ? `<div class="bubble" style="left:6%;top:12%">${bubble}</div>` : ""}`;
+
+const SCREENS = {
+  "home": { name: "Home with Lumiere and today's practice",
+    view: `<div class="label">3D view · Home</div><div class="char" style="left:18%;top:34%">character</div>
+      <div class="obj" style="left:52%;top:46%">kettle</div><div class="obj" style="left:70%;top:30%">fridge</div>`,
+    panel: `<div class="card"><div class="prompt">Good morning, Alex.</div><div>Today: <b>3 short practices</b>, about 10 minutes.</div></div>
+      <div class="card"><div class="row"><span><i class="check done"></i>Name kitchen things</span><span class="sub">done</span></div>
+        <div class="row"><span><i class="check"></i>Say it: 3 words</span><span class="sub">5 min</span></div>
+        <div class="row"><span><i class="check"></i>Read a short note</span><span class="sub">3 min</span></div></div>
+      <div class="btnrow"><div class="btn">Continue</div><div class="btn soft">Practice hub</div></div>${chat}`,
+    orb: "speaking",
+    notes: ["Today's practice mixes activities; each finished one is a daily achievement", "Practice hub: practise one thing on its own", "Greeting in up to 3 short sentences; key words bold (AX-L1)"] },
+
+  "naming-round": { name: "Naming round — Lumiere offers help",
+    view: closeup("What is <b>this</b>?"),
+    panel: `<div class="topbar" style="border:none;padding:0"><span>Naming</span><span class="dots"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></div>
+      <div class="prompt">What is this?</div>
+      <div class="choices"><div class="choice">toaster</div><div class="choice">kettle</div><div class="choice">pan</div><div class="choice">jug</div></div>
+      <div class="inputrow"><div class="text">Type the word…</div><div class="mic">MIC</div></div>
+      <div class="btnrow"><div class="btn soft">Hear again</div></div>`,
+    orb: "offering help", orbTip: "Need a hand?",
+    notes: ["No help button: after a pause (default 8 s, adjustable or off) Lumiere glows and offers help; tap Lumiere any time for a cue", "Answer by tap, typing or voice (AX-L6)", "The pause is never a timer for the user: nothing happens except the gentle offer (AX-L3)"] },
+
+  "cue": { name: "Lumiere gives a cue",
+    view: closeup(""),
+    panel: `<div class="card"><div class="sub">Lumiere · help 1 of 5</div><div class="prompt">You boil water in it.</div></div>
+      <div class="choices"><div class="choice">toaster</div><div class="choice">kettle</div><div class="choice">pan</div><div class="choice">jug</div></div>
+      <div class="inputrow"><div class="text">Type the word…</div><div class="mic">MIC</div></div>
+      <div class="btnrow"><div class="btn soft">Hear again</div></div>`,
+    orb: "speaking", orbTip: "You <b>boil water</b> in it.",
+    notes: ["Lumiere says the cue (shown and spoken); tap Lumiere again for the next step", "Warm tone, never 'wrong' (AX-F3)"] },
+
+  "say-it": { name: "Say it — speed and slow-down",
+    view: closeup("<b>Kettle.</b> Well done!"),
+    panel: `<div class="prompt">Can you say it?</div>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="font-size:22px"><b>KET</b>·tle</span><div class="btn soft" style="flex:0 0 110px">Listen</div></div>
+      <div class="btnrow"><div class="btn soft">Slower</div><div class="btn on">Normal</div><div class="btn soft">By sound</div></div>
+      <div class="mic big">TAP TO SPEAK · TAP TO STOP</div><div class="meter"></div>{CURVE}
+      <div class="sub">Close! Let's hear it <b>slower</b> and try once more.</div>
+      <div class="btnrow"><div class="btn">Next</div></div>`,
+    landscapeMoves: { CURVE: `<div style="position:absolute;left:12px;right:12px;bottom:84px">${curve}</div>` },
+    orb: "listening",
+    notes: ["Speed: Slower / Normal / by sound; also in Settings", "After two misses or two 'listen again', the model slows down by itself and Lumiere says so", "Your voice (solid) vs model (dashed); one point to fix; tap to start and stop (AX-M3)"] },
+
+  "summary": { name: "Summary told by Lumiere",
+    view: `<div class="label">3D view · Home</div>`,
+    panel: `<div class="card hi"><div class="sub">Lumiere</div><div style="font-size:18px">You named <b>8 words</b> today. <b>Kettle</b> came quickly — great!</div></div>
+      <div class="grid2"><div class="tile"><b>8 words</b><span class="sub">named</span></div><div class="tile"><b>Less help</b><span class="sub">than last week</span></div></div>
+      <div class="card"><div class="sub">Coming back tomorrow</div><b>colander</b></div>
+      <div class="btnrow"><div class="btn">See my progress</div><div class="btn soft">Next practice</div></div>${chat}`,
+    orb: "speaking", orbTip: "8 words today — great!",
+    notes: ["Lumiere tells the summary (shown and spoken); ask questions by text or voice", "Only positive framing; real achievements in bold; no comparison with others", "'See my progress' opens the analysis"] },
+
+  "analysis": { name: "My progress (analysis)", full: true,
+    panel: `<div class="prompt">My progress</div><div class="sub">Last 4 weeks · only you see this</div>
+      <div class="card hi"><b>Naming</b> — 32 words you can find on your own now</div>
+      <div class="card"><div class="row"><span>Naming</span><span style="width:50%"><div class="bar"><i style="width:68%"></i></div></span></div>
+        <div class="row"><span>Understanding</span><span style="width:50%"><div class="bar"><i style="width:80%"></i></div></span></div>
+        <div class="row"><span>Saying words</span><span style="width:50%"><div class="bar"><i style="width:55%"></i></div></span></div>
+        <div class="row"><span>Reading</span><span style="width:50%"><div class="bar"><i style="width:40%"></i></div></span></div></div>
+      <div class="card"><div class="sub">Lumiere's note</div>You need less help with kitchen words. <b>"Colander"</b> is getting easier.</div>
+      <div class="btnrow"><div class="btn soft">My words</div><div class="btn soft">Sounds</div><div class="btn soft">Report</div></div>${chat}`,
+    orb: "idle",
+    notes: ["Per skill, against the user's own past — never other people", "Achievements highlighted; dips described gently or not at all", "Ask Lumiere about it by text or voice"] },
+
+  "practice-hub": { name: "Practice hub", full: true,
+    panel: `<div class="prompt">Practice hub</div><div class="sub">Practise one thing on its own</div>
+      <div class="grid2"><div class="tile"><b>Naming</b><span class="sub">Name things</span></div><div class="tile"><b>Understanding</b><span class="sub">Show me</span></div>
+        <div class="tile"><b>Say it</b><span class="sub">Sounds and words</span></div><div class="tile"><b>Reading</b><span class="sub">Reading Room</span></div>
+        <div class="tile"><b>Conversations</b><span class="sub">Café, shop, bank</span></div><div class="tile"><b>Words and groups</b><span class="sub">Match, sort</span></div>
+        <div class="tile"><b>Stories</b><span class="sub">Listen and tell</span></div><div class="tile"><b>My words</b><span class="sub">Personal words</span></div></div>${chat}`,
+    orb: "idle",
+    notes: ["Grouped by what you practise, not by game name; the games grow over time", "Daily practice on Home picks from here automatically"] },
+
+  "settings": { name: "Settings", full: true,
+    panel: `<div class="prompt">Settings</div>
+      <div class="grid2"><div class="tile"><b>Me</b><span class="sub">name, age group, hand, goals</span></div><div class="tile"><b>Look</b><span class="sub">theme, colours, contrast</span></div>
+        <div class="tile"><b>Text</b><span class="sub">size, font, spacing</span></div><div class="tile"><b>Voices</b><span class="sub">Lumiere's voice, speed</span></div>
+        <div class="tile"><b>Help</b><span class="sub">when Lumiere offers help</span></div><div class="tile"><b>Hearing</b><span class="sub">captions, volume, mono</span></div>
+        <div class="tile"><b>Moving</b><span class="sub">one hand, screen side, taps</span></div><div class="tile"><b>Sessions</b><span class="sub">length, breaks, rewards</span></div>
+        <div class="tile"><b>XR</b><span class="sub">comfort, seated, recentre</span></div><div class="tile"><b>My data</b><span class="sub">recordings, export, delete</span></div></div>
+      <div class="card"><b>Text size</b><div class="slider"><i style="left:60%"></i></div><span style="font-size:22px">Aa</span> <span class="sub">preview</span></div>`,
+    orb: "idle", orbTip: "Say 'bigger text' to me",
+    notes: ["Every setting can also be changed by asking Lumiere", "Changes preview immediately; one tap back to defaults", "Full list in EXPERIENCE.md §6"] },
+
+  "chat": { name: "Chat with Lumiere", full: true,
+    panel: `<div class="prompt">Lumiere</div>
+      <div class="msg me">What is the thing for draining pasta?</div>
+      <div class="msg lu">A <b>colander</b>. Here it is.</div>
+      <div class="card" style="height:100px;display:grid;place-items:center"><span class="sub">3D colander · tap to turn</span></div>
+      <div class="msg lu">Want to say it with me? <b>COL</b>·an·der</div>
+      <div class="btnrow"><div class="btn soft">Say it</div><div class="btn soft">Add to my words</div></div>${chat}`,
+    orb: "speaking",
+    notes: ["Every message shown and spoken; replay slowly", "Lumiere shows real 3D objects and offers practice from the talk", "Text and voice always available"] },
+
+  "reader": { name: "Reading Room — reader", full: true,
+    panel: `<div class="topbar" style="border:none;padding:0"><span>Reading · level 4</span><span class="sub">1 of 3</span></div>
+      <div class="card reading">The shop <mark>opens</mark> at <b>9</b>. It closes at <b>6</b> on Saturday.</div>
+      <div class="btnrow"><div class="btn">Read to me</div><div class="btn soft">I read aloud</div><div class="btn soft">Slower</div></div>
+      <div class="card"><div class="sub">Tapped word</div><b>opens</b> — starts to let people in. <span class="sub">hear · say it · add</span></div>
+      <div class="prompt" style="font-size:17px">When does it close on Saturday?</div>
+      <div class="choices"><div class="choice">at 6</div><div class="choice">at 9</div></div>`,
+    orb: "idle",
+    notes: ["Read-along lights each word as it is spoken; tap any word for meaning, picture, sound", "Large text, short lines, key words bold (AX-L1, AX-V5)"] },
+
+  "roleplay": { name: "Role-play at the counter",
+    view: `<div class="label">3D view · bank counter</div><div class="char" style="left:40%;top:30%">employee</div>
+      <div class="bubble" style="left:6%;top:12%">Hello! How can I help?</div>`,
+    panel: `<div class="card"><div class="sub">Your goal</div><b>Take out 50 pounds</b></div>
+      <div class="sub">Choose, or say it your way:</div>
+      <div class="btn soft">I'd like to take out 50 pounds.</div>
+      <div class="btn soft">Can I have some money, please?</div>${chat}`,
+    orb: "idle", orbTip: "Tap me for a hint",
+    notes: ["Help fades: sentences → key words → free answer", "Lumiere whispers a cue when asked; then switch roles"] },
+
+  "item-card": { name: "Item card (smart Home)",
+    view: `<div class="label">3D view · kitchen</div><div class="obj target" style="left:46%;top:40%">kettle</div>
+      <div class="obj" style="left:16%;top:56%">toaster</div>`,
+    panel: `<div class="card hi"><div class="prompt">Kettle</div><div class="sub">kitchen · for boiling water</div></div>
+      <div class="btnrow"><div class="btn">What is it?</div><div class="btn">Say its name</div><div class="btn soft">Use it</div></div>${chat}`,
+    orb: "idle",
+    notes: ["Any object: tap or point; 'Use it' only when it makes sense (boil the water)"] },
+
+  "lumiere-panel": { name: "Lumiere's panel: always the same core", full: true,
+    panel: `<div class="card hi"><div class="sub">Right now · naming round</div><div class="prompt">Give me a hint</div></div>
+      <div class="sub">Always here</div>
+      <div class="grid2"><div class="tile"><b>Say it again</b><span class="sub">slower if you like</span></div><div class="tile"><b>What do I do?</b><span class="sub">explain this screen</span></div>
+        <div class="tile"><b>Talk to me</b><span class="sub">type or speak</span></div><div class="tile"><b>Take a break</b><span class="sub">pause or stop</span></div>
+        <div class="tile"><b>Go home</b><span class="sub">today's practice</span></div><div class="tile"><b>Quick settings</b><span class="sub">text, speed, sound</span></div>
+        <div class="tile"><b>Go back</b><span class="sub">undo last step</span></div><div class="tile"><b>Show me around</b><span class="sub">replay the tour</span></div></div>${chat}`,
+    orb: "attention",
+    notes: ["Tap Lumiere: the top button is the best help for this moment; the core below never changes", "Core works everywhere, in every view, offline and without the AI", "Tapping while Lumiere offers help gives the hint at once"] },
+
+  "step-in": { name: "Lumiere steps in after two tries",
+    view: closeup(""),
+    panel: `<div class="card hi"><div class="sub">Lumiere</div><div style="font-size:18px">Let's do it together. It's for <b>boiling water</b>.</div></div>
+      <div class="choices"><div class="choice" style="opacity:.45">toaster</div><div class="choice">kettle</div><div class="choice" style="opacity:.45">pan</div><div class="choice">jug</div></div>
+      <div class="inputrow"><div class="text">Type the word…</div><div class="mic">MIC</div></div>`,
+    orb: "speaking", orbTip: "Let's do it together.",
+    notes: ["After 2 tries (setting: 1, 2 or only when I ask) Lumiere comes in by itself with the next cue", "Tried answers fade, the right one stays possible; never 'wrong'"] },
+
+  "walkthrough-1": { name: "Walkthrough 1: Lumiere says hello", full: true,
+    panel: `<div style="height:8%"></div><div class="prompt" style="font-size:26px;text-align:center">Hello, I'm Lumiere.</div>
+      <div style="text-align:center;font-size:18px">I'll help you practise words, every day.</div>
+      <div class="card" style="text-align:center">You can <b>tap</b>, <b>type</b> or <b>talk</b> to me.</div>
+      <div class="btnrow"><div class="btn">Show me</div><div class="btn soft">Skip</div></div>
+      <div class="sub" style="text-align:center">Step 1 of 4 · you can replay this any time</div>`,
+    orb: "speaking", orbTip: "Hello!",
+    notes: ["Lumiere introduces itself; spoken and shown; one idea per step", "Skip at any step; replay from Lumiere's panel ('Show me around')"] },
+
+  "walkthrough-2": { name: "Walkthrough 2: how to answer",
+    view: closeup("What is <b>this</b>?"),
+    panel: `<div class="card hi"><div class="sub">Lumiere · step 2 of 4</div>Answer <b>your way</b>: tap a box, type, or press the mic and say it.</div>
+      <div class="choices"><div class="choice">toaster</div><div class="choice">kettle</div></div>
+      <div class="inputrow"><div class="text" style="outline:3px solid #2b2d33">Type the word…</div><div class="mic" style="outline:4px solid #2b2d33">MIC</div></div>
+      <div class="btnrow"><div class="btn">Try it</div><div class="btn soft">Next</div></div>`,
+    orb: "speaking",
+    notes: ["Spotlight on each way to answer; the user tries once for real", "Step 3: 'tap me when you need help'; step 4: settings and today's practice"] },
+
+  "game-find": { name: "Game: Find (understanding)",
+    view: `<div class="label">3D view · kitchen</div><div class="obj" style="left:14%;top:52%">toaster</div><div class="obj target" style="left:46%;top:36%">kettle</div>
+      <div class="obj" style="left:72%;top:58%">pan</div><div class="bubble" style="left:6%;top:12%">Find the <b>kettle</b>.</div>`,
+    panel: `<div class="prompt">Find the kettle</div><div class="sub">Tap it in the room, or say where it is.</div>
+      <div class="btnrow"><div class="btn soft">Hear again</div><div class="btn soft">Show the word</div></div>${chat}`,
+    orb: "idle",
+    notes: ["Understanding mode; producing mode asks 'what did you find?'", "Lumiere offers help after a pause or two tries"] },
+
+  "game-match": { name: "Game: Match attributes",
+    view: `<div class="label">3D view</div><div class="obj" style="left:12%;top:50%">red apple</div><div class="obj" style="left:40%;top:30%">green cup</div><div class="obj" style="left:68%;top:52%">red jug</div>`,
+    panel: `<div class="prompt">Find something <b>red</b></div>
+      <div class="choices"><div class="choice">apple</div><div class="choice">cup</div><div class="choice">jug</div><div class="choice">plate</div></div>${chat}`,
+    orb: "idle",
+    notes: ["More than one answer can be right; colour never the only clue in the UI (AX-V3: labels shown)"] },
+
+  "game-sort": { name: "Game: Category sorting",
+    view: `<div class="label">3D view · table</div><div class="obj" style="left:18%;top:24%">bread</div><div class="obj" style="left:46%;top:24%">spoon</div><div class="obj" style="left:72%;top:24%">cheese</div>
+      <div class="obj" style="left:16%;top:66%;width:38%;border-style:solid">FOOD</div><div class="obj" style="left:58%;top:66%;width:34%;border-style:solid">NOT FOOD</div>`,
+    panel: `<div class="prompt">Is it food?</div><div class="sub">Tap a thing, then a box — or say "bread is food".</div>
+      <div class="btnrow"><div class="btn">Food</div><div class="btn">Not food</div></div>${chat}`,
+    orb: "idle",
+    notes: ["Tap, then tap: no dragging needed (AX-M3)", "Say the category by voice or type it"] },
+
+  "game-story": { name: "Game: Story telling",
+    view: `<div class="label">3D view · story</div><div class="char" style="left:40%;top:28%">Charles</div><div class="bubble" style="left:6%;top:10%">First I filled the kettle…</div>`,
+    panel: `<div class="prompt">Put the story in order</div>
+      <div class="grid2"><div class="tile"><b>1</b>fill the kettle</div><div class="tile"><b>?</b>pour the tea</div><div class="tile"><b>?</b>boil the water</div><div class="tile"><b>?</b>add milk</div></div>
+      <div class="btnrow"><div class="btn soft">Hear the story</div><div class="btn soft">Tell it back</div></div>`,
+    orb: "idle",
+    notes: ["Listen, then order pictures; then tell it back by voice or text"] },
+
+  "game-manipulate": { name: "Game: Object manipulation",
+    view: `<div class="label">3D view · kitchen</div><div class="obj target" style="left:20%;top:30%">cup</div><div class="obj" style="left:56%;top:58%;width:150px;border-style:solid">table</div>
+      <div class="bubble" style="left:40%;top:10%">Put the <b>cup</b> on the <b>table</b>.</div>`,
+    panel: `<div class="prompt">Put the cup on the table</div>
+      <div class="card"><div class="row"><span><i class="check done"></i>Choose the cup</span></div><div class="row"><span><i class="check"></i>Choose the table</span></div></div>
+      <div class="btnrow"><div class="btn soft">Hear again</div></div>${chat}`,
+    orb: "idle",
+    notes: ["Select object, then place — no free dragging", "Level 4: two steps ('then close the fridge')"] },
+
+  "level-check": { name: "Level check", full: true,
+    panel: `<div class="prompt">A quick check</div><div class="sub">About 5 minutes · no right or wrong · helps me choose your practice</div>
+      <div class="card"><div class="row"><span><i class="check done"></i>Naming</span></div><div class="row"><span><i class="check"></i>Understanding</span></div>
+        <div class="row"><span><i class="check"></i>Saying words</span></div><div class="row"><span><i class="check"></i>Reading</span></div></div>
+      <div class="btnrow"><div class="btn">Continue</div><div class="btn soft">Later</div></div>`,
+    orb: "speaking", orbTip: "No pressure — just do your best.",
+    notes: ["Friendly, short, can stop any time; repeated monthly to show change", "Result told positively by Lumiere"] },
+
+  "daily-plan": { name: "Lumiere's daily plan and week", full: true,
+    panel: `<div class="prompt">Your week</div>
+      <div class="card"><div class="row"><span>Mon</span><b>done</b></div><div class="row"><span>Tue</span><b>done</b></div><div class="row"><span>Today</span><span>3 practices</span></div></div>
+      <div class="card hi"><div class="sub">Lumiere's idea</div>Today: <b>kitchen words</b> again, and a <b>café</b> conversation.</div>
+      <div class="btnrow"><div class="btn">Start</div><div class="btn soft">Change the plan</div></div>${chat}`,
+    orb: "speaking",
+    notes: ["Plan from what was hard and what is due; the user can change it", "Days shown as done — no broken streaks or red marks"] },
+
+  "reading-shelf": { name: "Reading Room shelf", full: true,
+    panel: `<div class="prompt">Reading Room</div>
+      <div class="grid2"><div class="tile"><b>Words</b><span class="sub">level 2</span></div><div class="tile"><b>Everyday texts</b><span class="sub">signs, menus</span></div>
+        <div class="tile"><b>Stories</b><span class="sub">short stories</span></div><div class="tile"><b>Magazine</b><span class="sub">recipes, hobbies</span></div>
+        <div class="tile"><b>Easy news</b><span class="sub">calm topics</span></div><div class="tile"><b>My saved words</b><span class="sub">12 words</span></div></div>`,
+    orb: "idle",
+    notes: ["Curated, safe library; texts at your level; distressing topics hidden by default"] },
+
+  "pc-webcam-hands": { name: "PC webcam hands (experimental)",
+    view: `<div class="label">3D view · kitchen</div><div class="obj target" style="left:50%;top:36%">kettle</div>
+      <div style="position:absolute;left:18%;top:62%;width:36%;border-top:3px dashed #2b2d33;transform:rotate(-22deg);transform-origin:left"></div>
+      <div class="obj" style="left:10%;top:60%;width:64px;height:56px;border-radius:28px">hand (webcam)</div>
+      <div class="card" style="position:absolute;right:10px;bottom:10px;width:150px;height:96px;display:grid;place-items:center"><span class="sub">webcam preview</span></div>`,
+    panel: `<div class="prompt">Point with your hand <span class="sub">experimental</span></div><div class="sub">The webcam sees your hand; pinch to choose. Mouse and keyboard always work.</div>
+      <div class="btnrow"><div class="btn soft">Turn off</div></div>`,
+    orb: "idle",
+    notes: ["Experimental (GOALS X1); off by default", "The PC design never depends on it: mouse and keyboard stay the main input"] },
+
+  "ar-place": { name: "AR: put the scene on a surface", ar: "table",
+    view: `<div class="label">Home on your table</div><div class="obj" style="left:18%;top:28%">fridge</div><div class="obj target" style="left:52%;top:40%">kettle</div>`,
+    scan: true,
+    panel: `<div class="prompt">Place Home</div><div class="sub">Point at a table or the floor, then tap to place. Pinch to resize, twist to turn.</div>
+      <div class="btnrow"><div class="btn">Place here</div><div class="btn soft">Back to 3D</div></div>`,
+    orb: "speaking", orbTip: "Find a flat surface.",
+    notes: ["AR on phone and tablet (phase 5): the scene stands on a real surface", "One hand: tap to place; pinch, twist and drag to adjust; re-place any time"] },
+
+  "ar-investigate": { name: "AR: investigate the scene", ar: "table",
+    view: `<div class="label">Home on your table</div><div class="obj" style="left:12%;top:30%">fridge</div><div class="obj target" style="left:50%;top:36%">kettle</div><div class="char" style="left:76%;top:20%;height:90px">Charles</div>`,
+    panel: `<div class="prompt">Find the kettle</div><div class="sub">Walk around the table or move closer; tap it.</div>
+      <div class="btnrow"><div class="btn soft">Hear again</div><div class="btn soft">3D view</div></div>`,
+    orb: "idle",
+    notes: ["Walk around with the device to look from any side; tap objects", "'No physical movement': turn and move the scene by touch instead", "Switch AR ↔ 3D at any time; the round continues"] },
+
+  "xr-hands": { name: "Hands: point and pinch (XR headset)",
+    view: `<div class="label">XR · tabletop</div><div class="obj target" style="left:52%;top:34%">kettle</div>
+      <div style="position:absolute;left:12%;top:70%;width:46%;border-top:3px dashed #2b2d33;transform:rotate(-24deg);transform-origin:left"></div>
+      <div class="obj" style="left:6%;top:68%;width:70px;height:60px;border-radius:30px">hand</div>`,
+    panel: `<div class="prompt">Point and pinch</div><div class="sub">Point at a thing; pinch and hold briefly to choose it.</div>
+      <div class="card"><b>Pinch ring</b> fills while you hold</div><div class="btnrow"><div class="btn soft">Use gaze instead</div></div>`,
+    orb: "idle",
+    notes: ["Phase 5; gaze and tap always remain", "Tremor-tolerant: short hold to confirm (AX-M4)"] },
+
+  "xr-twins": { name: "Real objects and their twins", ar: "room",
+    view: `<div class="label">Real view · camera</div><div class="obj target" style="left:40%;top:36%">real cup</div>
+      <div class="bubble" style="left:48%;top:22%">cup ✓</div><div class="sub" style="position:absolute;left:10px;bottom:10px">Scanning…</div>`,
+    panel: `<div class="prompt">I found a <b>cup</b></div><div class="sub">Is that right?</div>
+      <div class="btnrow"><div class="btn">Yes</div><div class="btn soft">No, it's a…</div></div>
+      <div class="btnrow"><div class="btn soft">Add to my words</div></div>`,
+    orb: "speaking",
+    notes: ["Phase 5; camera images processed on the device, never stored", "Own objects can become personal words"] },
+
+  "xr-map": { name: "The map", ar: "table", flatView: `<div class="label">Map</div>
+      <div style="position:absolute;inset:14% 10% 14% 10%;border:2px solid var(--line);border-radius:10px;background:repeating-linear-gradient(0deg,#0000 0 38px,#c9ccd2 38px 41px),repeating-linear-gradient(90deg,#0000 0 52px,#c9ccd2 52px 55px)"></div>
+      <div class="bubble" style="left:52%;top:30%">Bank</div><div class="bubble" style="left:22%;top:56%">Café</div><div class="sub" style="position:absolute;right:10px;bottom:10px">© map provider</div>`,
+    view: `<div class="label">XR · map on the table</div><div class="obj" style="left:20%;top:30%;width:60%;height:50%;border-style:solid">city tiles</div>
+      <div class="bubble" style="left:52%;top:20%">Bank</div><div class="sub" style="position:absolute;right:10px;bottom:10px">© map provider</div>`,
+    panel: `<div class="prompt">Our town</div><div class="btnrow"><div class="btn soft">Turn</div><div class="btn soft">Zoom</div><div class="btn soft">Reset</div></div>
+      <div class="card">Tap a place to hear about it.</div>${chat}`,
+    orb: "idle",
+    notes: ["On the table only in AR and XR; explorable in 3D in immersive views; a normal flat map elsewhere", "Required attribution always visible; stories, places and games later"] },
+
+  "scn-city": { name: "Scenario: city streets",
+    view: `<div class="label">3D view · street</div><div class="obj" style="left:14%;top:30%">BUS STOP</div><div class="obj" style="left:44%;top:22%">PHARMACY</div><div class="obj" style="left:72%;top:40%">EXIT</div>`,
+    panel: `<div class="prompt">What does this sign say?</div><div class="choices"><div class="choice">bus stop</div><div class="choice">exit</div></div>${chat}`,
+    orb: "idle", notes: ["Phase 6: signs, directions, places; linked to the map"] },
+
+  "scn-services": { name: "Scenario: shops and services", full: true,
+    panel: `<div class="prompt">Where shall we go?</div>
+      <div class="grid2"><div class="tile"><b>Café</b><span class="sub">order a drink</span></div><div class="tile"><b>Shop</b><span class="sub">buy food</span></div>
+        <div class="tile"><b>Pharmacy</b><span class="sub">collect medicine</span></div><div class="tile"><b>Bank</b><span class="sub">take out cash</span></div>
+        <div class="tile"><b>Post office</b><span class="sub">send a letter</span></div><div class="tile"><b>Doctor's desk</b><span class="sub">make an appointment</span></div></div>`,
+    orb: "idle", notes: ["Phase 6: each place has activities, texts and role-plays; switch roles to be the employee"] },
+
+  "scn-transport": { name: "Scenario: transport and driving",
+    view: `<div class="label">3D view · station</div><div class="obj" style="left:16%;top:30%;width:140px">TIMETABLE</div><div class="obj" style="left:58%;top:40%">ticket machine</div>`,
+    panel: `<div class="prompt">When is the next bus to <b>town</b>?</div><div class="choices"><div class="choice">10:15</div><div class="choice">10:45</div></div>${chat}`,
+    orb: "idle", notes: ["Phase 6: tickets, timetables, road signs, asking the way"] },
+
+  "onboarding": { name: "First run for a new user", full: true,
+    panel: `<div class="prompt">Let's set things up</div>
+      <div class="card"><b>Who is this for?</b><div class="btnrow" style="margin-top:8px"><div class="btn soft">Me</div><div class="btn soft">My child</div><div class="btn soft">Someone I help</div></div></div>
+      <div class="card"><b>Text size</b><div class="slider"><i style="left:55%"></i></div></div>
+      <div class="card"><b>Easier hand</b><div class="btnrow" style="margin-top:8px"><div class="btn soft">Left</div><div class="btn on">Right</div></div></div>
+      <div class="btn">Next</div>`,
+    orb: "speaking", orbTip: "I'll keep it simple.",
+    notes: ["Phase 7: for people other than the author; then the walkthrough"] },
+
+  "consent": { name: "Consent and privacy", full: true,
+    panel: `<div class="prompt">Your voice and your data</div>
+      <div class="card">Your practice stays <b>on this device</b>.</div>
+      <div class="card"><div class="row"><span>Keep my recordings</span><b>Off</b></div><div class="row"><span>Share with a therapist</span><b>Off</b></div></div>
+      <div class="btnrow"><div class="btn">OK</div><div class="btn soft">Read more</div></div>`,
+    orb: "idle", notes: ["Phase 7: consent before any recording is kept; a parent consents for a child"] },
+
+  "xr-find-lifesize": { name: "Find it from the inside (first person)", lifesize: true, firstPerson: true,
+    view: `<div class="label">Life-size · kitchen around you</div>
+      <div style="position:absolute;left:0;right:0;bottom:0;height:38%;background:#dcdde2;clip-path:polygon(30% 0,70% 0,100% 100%,0 100%)"></div>
+      <div class="obj" style="left:6%;top:30%;width:22%;height:40%;border-style:solid">fridge</div>
+      <div class="obj" style="left:34%;top:36%;width:32%;height:16%;border-style:solid">counter</div>
+      <div class="obj target" style="left:44%;top:26%;width:70px;height:52px">kettle</div>
+      <div class="obj" style="left:74%;top:34%;width:18%;height:30%;border-style:solid">cupboard</div>
+      <div style="position:absolute;left:48%;bottom:8%;width:40px;height:16px;border:3px dashed #2b2d33;border-radius:50%"></div>`,
+    panel: `<div class="prompt">Find the kettle</div><div class="sub">Walk there, or point at the floor and tap to jump.</div>
+      <div class="btnrow"><div class="btn soft">Hear again</div><div class="btn soft">I'm seated</div></div>`,
+    orb: "idle",
+    notes: ["Life-size: the user is inside the kitchen; pointing at the kettle or picking it up answers", "Move by walking, by jumping to a spot (teleport) or by turning while seated; walking can be switched off", "PC: arrow keys or WASD with the mouse, or click a spot to go (one-handed); phone and tablet: move the device to look (or drag), tap a spot to go"] },
+
+  "xr-inspect": { name: "Inspect up close (grab and turn)", lifesize: true,
+    view: `<div class="label">Holding the kettle</div>
+      <div class="obj target" style="left:34%;top:20%;width:32%;height:52%;font-size:16px">kettle (in hand)</div>
+      <div class="bubble" style="left:68%;top:22%">lid</div><div class="bubble" style="left:68%;top:46%">handle</div><div class="bubble" style="left:14%;top:58%">switch</div>
+      <div class="sub" style="position:absolute;left:38%;bottom:8%">⟲ turn it ⟳</div>`,
+    panel: `<div class="prompt">Kettle</div><div class="sub">Its parts: lid · handle · switch</div>
+      <div class="btnrow"><div class="btn soft">Open the lid</div><div class="btn soft">Say its name</div><div class="btn soft">Put it back</div></div>`,
+    orb: "speaking", orbTip: "This is the <b>handle</b>.",
+    notes: ["Every object can be picked up, turned and explored; its parts are named (new words)", "XR: grab with the controller, gaze + tap, or hands (phase 5); PC: drag to turn, or the turn buttons", "Lumiere names the part you look at"] },
+
+  "xr-bank-lifesize": { name: "At the bank, life-size", lifesize: true,
+    view: `<div class="label">Life-size · bank</div>
+      <div class="obj" style="left:22%;top:34%;width:56%;height:24%;border-style:solid">counter</div>
+      <div class="char" style="left:44%;top:12%;width:80px;height:140px">employee</div>
+      <div class="obj" style="left:82%;top:30%;width:12%;height:36%;border-style:solid">cash machine</div>
+      <div class="bubble" style="left:12%;top:10%">Hello! How can I help?</div>`,
+    panel: `<div class="card"><div class="sub">Your goal</div><b>Take out 50 pounds</b></div>
+      <div class="sub">Walk to the counter, then answer — or use the cash machine.</div>${chat}`,
+    orb: "idle", orbTip: "Tap me for a hint",
+    notes: ["Life-size situations where the user does things: queue, walk to the counter, hand over the card, use the machine", "Same dialogue engine as the counter role-play; can be played seated"] },
+
+  "xr-move-choice": { name: "How would you like to move?", full: true,
+    panel: `<div class="prompt">How would you like to move?</div>
+      <div class="card hi"><b>Walk in my room</b><div class="sub">I see my real room; the place is laid over it</div></div>
+      <div class="card"><b>Walk in a clear space</b><div class="sub">Fully inside the place; I have cleared the area</div></div>
+      <div class="card"><b>Stay seated</b><div class="sub">Point to jump, turn with a tap</div></div>
+      <div class="card"><div class="row"><span>No physical movement</span><b>Off</b></div></div>`,
+    orb: "speaking", orbTip: "You can change this any time.",
+    notes: ["Asked the first time a life-size place opens; saved; changeable in Settings > XR or by asking Lumiere", "'No physical movement' rules out walking everywhere (teleport and turning only)", "Clear space: Lumiere checks the area first and warns near its edges"] },
+
+  "xr-pet": { name: "A virtual pet that talks (later)", lifesize: true, ar: "room",
+    view: `<div class="label">Real view · your floor</div>
+      <div class="obj target" style="left:40%;top:50%;width:110px;height:80px;border-radius:40px">cat</div>
+      <div class="obj" style="left:70%;top:66%;width:60px;height:50px;border-radius:30px">ball</div>
+      <div class="bubble" style="left:30%;top:24%">Can you find my <b>ball</b>?</div>`,
+    panel: `<div class="prompt">Milo the cat</div><div class="sub">Talk to Milo, or help him.</div>${chat}`,
+    orb: "idle",
+    notes: ["Later: nothing is placed — Lumiere understands the room and the pet appears at a natural spot", "Asks for things by name; same character, dialogue and voice engines"] },
+
+  "friends": { name: "Friends (experimental)", full: true,
+    panel: `<div class="prompt">Friends <span class="sub">experimental · off by default</span></div>
+      <div class="card"><div class="row"><span>Sam</span><span>practised <b>5 days</b> this week</span></div>
+        <div class="row"><span>Rita</span><span>read her <b>first story</b></span></div></div>
+      <div class="card"><b>Team practice</b><div class="sub">Plan a picnic together: each names 5 things</div></div>
+      <div class="btnrow"><div class="btn soft">Cheer</div><div class="btn soft">Join</div></div>`,
+    orb: "idle",
+    notes: ["Shares only what each person chooses; celebrations, never rankings or scores", "Experimental: tested with care, can be switched off completely"] }
+};
+
+const s = SCREENS[screen];
+// Phone landscape is short: some panel parts move over the 3D view instead (see EXPERIENCE.md §4).
+for (const [key, html] of Object.entries(s.landscapeMoves || {})) {
+  if (surface === "landscape") { s.panel = s.panel.replace("{" + key + "}", ""); s.view = (s.view || "") + html; }
+  else s.panel = s.panel.replace("{" + key + "}", key === "CURVE" ? curve : "");
+}
+const f = document.getElementById("frame");
+const [W, H] = SIZES[surface];
+f.style.width = W + "px"; f.style.height = H + "px";
+const orbCls = "orb" + (s.orb === "offering help" ? " offer" : "");
+const orb = (st, tipSt) => `<div class="${orbCls}" style="${st}">${s.orb}</div>` + (s.orbTip ? `<div class="orbtip" style="${tipSt}">${s.orbTip}</div>` : "");
+const title = `<div class="title">${s.name} · ${surface}</div>`;
+const view = (pos) => s.view ? `<div class="view3d" style="position:absolute;${pos}">${s.view}</div>` : "";
+
+function layout() {
+  const isAR = surface === "phone-ar" || surface === "tablet-ar";
+  if (s.flatView && !isAR && surface !== "headset") s.view = s.flatView;
+  if (s.firstPerson && !isAR && surface !== "headset" && surface !== "pc")
+    s.view += `<div class="fphint">Move the device to look · drag to look · tap a spot to go</div>`;
+  if (isAR) {
+    f.className = "frame camera";
+    const onTable = s.ar !== "room";
+    const scene = onTable
+      ? `<div class="realtable" style="${surface === "phone-ar" ? "left:6%;right:6%;top:30%;height:24%" : "left:10%;right:40%;top:42%;height:34%"}"></div>
+         <div class="diorama" style="${surface === "phone-ar" ? "left:12%;right:12%;top:14%;height:26%" : "left:16%;right:46%;top:16%;height:40%"};overflow:hidden">${s.view || ""}</div>
+         ${s.scan ? `<div style="position:absolute;${surface === "phone-ar" ? "left:30%;top:44%" : "left:26%;top:58%"};width:120px;height:40px;border:3px dashed #2b2d33;border-radius:50%"></div>` : ""}`
+      : `<div style="position:absolute;${surface === "phone-ar" ? "inset:0 0 42% 0" : "inset:0 36% 0 0"}">${s.view || ""}</div>`;
+    const badge = `<div class="arbadge">AR · ${s.scan ? "looking for a surface" : "placed"}</div>`;
+    if (surface === "phone-ar")
+      return scene + badge + `<div class="sheet" style="height:40%"><div class="panel">${s.panel}</div></div>${orb("left:calc(50% - 32px);bottom:calc(40% + 10px)","left:calc(50% + 44px);bottom:calc(40% + 26px)")}`;
+    return scene + badge + `<div class="wpanel" style="transform:none;right:2%;top:8%;width:34%"><div class="panel">${s.panel}</div></div>${orb("left:calc(30% - 32px);bottom:5%","left:calc(30% + 44px);bottom:8%")}`;
+  }
+  const full = !s.view;
+  switch (surface) {
+    case "portrait":
+      return full
+        ? `<div class="panel" style="position:absolute;inset:0 0 96px 0;overflow:hidden">${s.panel}</div>${orb("left:calc(50% - 32px);bottom:18px","right:10px;bottom:92px")}`
+        : `${view("left:10px;right:10px;top:10px;height:34%")}<div class="panel" style="position:absolute;left:0;right:0;top:calc(34% + 14px);bottom:96px;overflow:hidden">${s.panel}</div>${orb("left:calc(50% - 32px);bottom:18px","right:10px;bottom:92px")}`;
+    case "landscape":
+      return full
+        ? `<div class="panel" style="position:absolute;inset:0 90px 0 0;overflow:hidden">${s.panel}</div>${orb("right:14px;bottom:18px","right:96px;bottom:24px")}`
+        : `${view("left:10px;top:10px;bottom:10px;width:54%")}<div class="panel" style="position:absolute;right:0;top:0;bottom:0;width:calc(46% - 20px);overflow:hidden">${s.panel}</div>${orb("left:calc(27% - 32px);bottom:18px","left:calc(27% + 44px);bottom:30px")}`;
+    case "tablet-p":
+      return full
+        ? `<div class="panel" style="position:absolute;inset:0 60px 110px 60px;overflow:hidden;font-size:17px">${s.panel}</div>${orb("left:calc(50% - 32px);bottom:26px","left:calc(50% + 50px);bottom:40px")}`
+        : `${view("left:16px;right:16px;top:16px;height:42%")}<div class="panel" style="position:absolute;left:40px;right:40px;top:calc(42% + 24px);bottom:110px;overflow:hidden">${s.panel}</div>${orb("left:calc(50% - 32px);bottom:26px","left:calc(50% + 50px);bottom:40px")}`;
+    case "pc": case "tablet-l": {
+      const bar = `<div class="topbar"><b>Lumiere</b><span class="sub">${surface === "pc" ? "Settings · Progress" : "Settings · Progress · XR"}</span></div>`;
+      return full
+        ? `${bar}<div class="panel" style="position:absolute;left:22%;right:22%;top:56px;bottom:100px;overflow:hidden">${s.panel}</div>${orb("left:calc(50% - 32px);bottom:22px","left:calc(50% + 50px);bottom:36px")}`
+        : `${bar}${view("left:16px;top:56px;bottom:16px;width:62%")}<div class="panel" style="position:absolute;right:8px;top:56px;bottom:16px;width:calc(38% - 32px);overflow:hidden">${s.panel}</div>${orb("left:calc(31% - 32px);bottom:30px","left:calc(31% + 44px);bottom:44px")}`;
+    }
+    default:
+      if (s.lifesize) {
+        return `<div class="view3d" style="position:absolute;inset:0;border:none;border-radius:0">${s.view}</div>
+          <div class="wpanel" style="width:26%;top:6%"><div class="panel">${s.panel}</div></div>
+          ${orb("left:calc(50% - 32px);bottom:5%","left:calc(50% + 44px);bottom:8%")}<div class="reticle" style="left:49%;top:47%"></div>`;
+      }
+      f.className = "frame room";
+      return `<div class="table"></div><div class="diorama" style="overflow:hidden">${s.view || '<div class="label">Home diorama</div>'}</div>
+        <div class="wpanel ${s.view ? "" : "center"}"><div class="panel">${s.panel}</div></div>
+        ${orb("left:calc(44% - 32px);bottom:9%","left:calc(44% + 44px);bottom:12%")}<div class="reticle" style="left:47%;top:50%"></div>`;
+  }
+}
+f.innerHTML = layout() + title;
+
+const extra = {
+  "phone-ar": ["AR on the phone: the camera shows the real room; panel as a bottom sheet in thumb reach"],
+  "tablet-ar": ["AR on the tablet: panel at the side; the scene on the real surface"],
+  headset: [s.lifesize ? "XR headset (phase 8): the place is all around; small panel beside the user; point, grab, or use hands" : "XR headset (phase 8): tabletop; panel at arm's length; controllers, gaze or hands"],
+  landscape: ["Phone landscape is compact: text entry opens a full-width input; very short screens use the portrait layout (EXPERIENCE.md §4)"],
+  "tablet-l": ["Tablet = PC layout with touch-size targets, plus the XR option (place on a table)"],
+  "tablet-p": ["Tablet portrait: phone-portrait structure with more space"]
+}[surface] || [];
+const strip = document.createElement("div");
+strip.className = "strip"; strip.style.width = W + "px";
+strip.innerHTML = "<ol>" + s.notes.concat(extra).map(n => `<li>${n}</li>`).join("") + "</ol>";
+document.body.appendChild(strip);
+</script>
+</body>
+</html>

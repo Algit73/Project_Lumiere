@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumiere Design Options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page:#f4f3ef; --card:#ffffff; --text:#222428; --muted:#5f636b; --line:#dad7cf; --hl:#2b5c88;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --page:#17191d; --card:#202329; --text:#ececee; --muted:#a3a7b0; --line:#343841; --hl:#8fb4dc; }
+  }
+  :root[data-theme="dark"] { --page:#17191d; --card:#202329; --text:#ececee; --muted:#a3a7b0; --line:#343841; --hl:#8fb4dc; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:20px; margin:36px 0 6px; } h3 { font-size:16px; margin:0 0 6px; }
+  .lead { color:var(--muted); max-width:760px; }
+  .how { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin:14px 0; }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+  .opt { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .opt .tag { display:inline-block; font-weight:700; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--hl); }
+  .opt .rec { font-size:12px; font-weight:700; color:#fff; background:var(--hl); border-radius:999px; padding:2px 8px; margin-left:6px; }
+  .pros, .cons { font-size:14px; margin:0; padding-left:18px; } .cons { color:var(--muted); }
+  table { border-collapse:collapse; width:100%; font-size:13px; } td, th { border-bottom:1px solid var(--line); padding:4px 6px; text-align:left; }
+  .swatches { display:flex; gap:6px; flex-wrap:wrap; } .sw { width:44px; height:44px; border-radius:10px; border:1px solid #0002; position:relative; }
+  .sw span { position:absolute; left:0; right:0; bottom:-16px; font-size:10px; text-align:center; color:var(--muted); }
+  /* Lumiere components, themed by the direction's variables */
+  .theme { --r:16px; background:var(--bg); color:var(--ink); border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:8px; font-family:var(--font, system-ui); }
+  .t-bubble { background:var(--surface); border:2px solid var(--ink); border-radius:var(--r); padding:8px 12px; font-size:17px; }
+  .t-choices { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .t-choice { background:var(--surface); border:2px solid var(--soft-line); border-radius:var(--r); min-height:52px; display:grid; place-items:center; font-size:18px; }
+  .t-choice.sel { border:3px solid var(--primary); }
+  .t-row { display:flex; gap:8px; }
+  .t-input { flex:1; background:var(--surface); border:2px solid var(--soft-line); border-radius:var(--r); min-height:50px; display:flex; align-items:center; padding:0 12px; color:var(--muted-c); }
+  .t-mic { width:64px; border-radius:var(--r); background:var(--primary); color:var(--on-primary); display:grid; place-items:center; font-weight:700; }
+  .t-btn { flex:1; min-height:48px; border-radius:var(--r); background:var(--primary); color:var(--on-primary); display:grid; place-items:center; font-weight:700; }
+  .t-btn.soft { background:var(--soft); color:var(--ink); }
+  .t-card { background:var(--surface); border-radius:var(--r); padding:10px 12px; border:2px solid var(--soft-line); }
+  .t-card b { color:var(--ink); }
+  .t-hi { border-left:6px solid var(--accent); }
+  .scene { width:100%; height:auto; border-radius:12px; display:block; }
+  .orbs { display:flex; gap:22px; justify-content:space-around; align-items:center; padding:10px 0; flex-wrap:wrap; }
+  .orbcell { text-align:center; font-size:12px; color:var(--muted); }
+  .orbcell svg { width:96px; height:96px; display:block; margin:0 auto 4px; overflow:visible; }
+  @keyframes breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.07); } }
+  @keyframes ripple { 0% { r:30; opacity:.7; } 100% { r:48; opacity:0; } }
+  @keyframes offer { 0%,100% { transform:scale(1); } 40% { transform:scale(1.12); } 60% { transform:scale(1.05); } }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .breathe { animation:breathe 4s ease-in-out infinite; transform-origin:50px 50px; transform-box:view-box; }
+  .offer { animation:offer 1.6s ease-in-out infinite; transform-origin:50px 50px; transform-box:view-box; }
+  .spin { animation:spin 6s linear infinite; transform-origin:50px 50px; transform-box:view-box; }
+  .rip { animation:ripple 1.4s ease-out infinite; }
+  .rip.d2 { animation-delay:.7s; }
+  @media (prefers-reduced-motion: reduce) { .breathe, .offer, .spin, .rip { animation:none; } }
+  .type { font-size:15px; } .type .big { font-size:26px; font-weight:700; } .type .mid { font-size:20px; }
+  .decide td:last-child { font-weight:700; color:var(--hl); }
+  code { font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lumiere — Design options</h1>
+  <p class="lead">A page to discuss and choose the visual direction (Phase 0, step 0B.5). Everything follows the decided basics: <b>low-poly, flat, calm and friendly</b>; for adults first; aphasia-friendly; meets the accessibility requirements (WCAG AA contrast, large targets). Nothing here is final until you choose.</p>
+  <div class="how"><b>How to answer:</b> tell the planner in the chat, for example "palette B, orb 1, type Atkinson" — or what to change. The choice is then written into the decisions table at the end and into <code>docs/EXPERIENCE.md</code>.</div>
+
+  <!-- ===================== PALETTES ===================== -->
+  <h2>1. Palette and mood</h2>
+  <p class="lead">Three calm directions. Each shows a small low-poly scene, the colours, Lumiere's main components, and the measured contrast. The accent colour is for shapes and highlights only, never body text.</p>
+  <div class="grid3" id="palettes"></div>
+
+  <!-- ===================== HIGH CONTRAST ===================== -->
+  <h2>2. High-contrast themes (for every direction)</h2>
+  <p class="lead">Available in Settings › Look. Same layout, stronger edges, no soft tints.</p>
+  <div class="grid2" id="hc"></div>
+
+  <!-- ===================== ORB ===================== -->
+  <h2>3. Lumiere's orb</h2>
+  <p class="lead">Lumiere lives in the button at the bottom centre. Three styles, each shown idle (breathing), listening (ripples) and offering help (gentle pulse). Motion stops if the device asks for reduced motion. All nine states (idle, attention, listening, thinking, speaking, offering help, happy, encouraging, offline) will be drawn for the chosen style.</p>
+  <div class="grid3" id="orbs"></div>
+
+  <!-- ===================== TYPE ===================== -->
+  <h2>4. Type</h2>
+  <p class="lead">The font matters a lot for people with aphasia and reading difficulties. Two fonts designed for legibility, and the system font. A reading-friendly option stays in Settings whatever is chosen.</p>
+  <div class="grid3" id="types"></div>
+
+  <!-- ===================== SHAPE ===================== -->
+  <h2>5. Shape, size and spacing (one proposal)</h2>
+  <div class="opt">
+    <table>
+      <tr><th>Item</th><th>Proposal</th><th>Why</th></tr>
+      <tr><td>Corners</td><td>16 px on cards and buttons; fully round for the orb and chips</td><td>Soft and friendly, matches low-poly shapes</td></tr>
+      <tr><td>Touch targets</td><td>At least 48 × 48 px; 56 px for answer cards; 64 px for the microphone</td><td>Platform minimums plus room for tremor (AX-M2, AX-M4)</td></tr>
+      <tr><td>Spacing</td><td>4 · 8 · 12 · 16 · 24 · 32 px scale; 8 px between targets at least</td><td>Consistent rhythm; no accidental taps</td></tr>
+      <tr><td>Text sizes</td><td>Body 18 px, prompts 24 px, choices 20 px at the default text size; Settings scales them up to 200%</td><td>Readable by default (AX-V1)</td></tr>
+      <tr><td>Lines</td><td>2 px borders; 3 px for the selected state; never colour alone to show selection</td><td>Visible without colour (AX-V3)</td></tr>
+      <tr><td>Low-poly art</td><td>Flat-shaded facets, 3–4 tones per material, no textures, soft ambient light, gentle shadows</td><td>Calm, fast on phones, consistent</td></tr>
+    </table>
+  </div>
+
+  <!-- ===================== DECISIONS ===================== -->
+  <h2>6. Decisions</h2>
+  <div class="opt">
+    <table class="decide">
+      <tr><th>Item</th><th>Options</th><th>Planner recommends</th><th>Author's choice</th></tr>
+      <tr><td>Palette</td><td>A warm home · B calm sky · C garden · Lumiere (from the logo)</td><td>Offer several for personalisation; Lumiere (logo) as default</td><td>Several palettes for personalisation (Lumiere, Warm home, Calm sky, Garden, Night, high contrast)</td></tr>
+      <tr><td>Orb style</td><td>1 faceted gem · 2 soft orb with faceted halo · 3 layered light</td><td>—</td><td>Replaced by the author's logo as the orb (see mocks-v2/orb.html)</td></tr>
+      <tr><td>Type</td><td>Atkinson Hyperlegible · Lexend · system font</td><td>Atkinson Hyperlegible — letters hard to confuse; Lexend as the reading option</td><td>Not the main concern; all three shown in the mocks (font switch)</td></tr>
+      <tr><td>Shape and spacing</td><td>Proposal in §5</td><td>Accept</td><td>pending</td></tr>
+    </table>
+  </div>
+</main>
+
+<script>
+const PALETTES = [
+  { id:"A", name:"Warm home", rec:true,
+    c:{ bg:"#FBF7F0", surface:"#FFFFFF", ink:"#2E2A26", muted:"#6B6259", primary:"#1F6F6B", accent:"#C4573A", soft:"#EFE5D6", line:"#D9CBB6",
+        wall:"#F1E4D0", wall2:"#E6D4BA", floor:"#C9A27E", floor2:"#B58C68", table:"#8E6B4E", table2:"#7A5A40", obj:"#1F6F6B", obj2:"#2E8A85", plant:"#6FA37A", plant2:"#54865F" },
+    contrast:{ text:13.3, muted:5.6, button:5.9, primary:5.5, accent:4.1 },
+    pros:["Warm and homely; fits Home, café, shops", "Teal and terracotta are easy to tell apart"], cons:["Cream backgrounds can look yellowish on some phone screens"] },
+  { id:"B", name:"Calm sky",
+    c:{ bg:"#F4F7FA", surface:"#FFFFFF", ink:"#1F2A36", muted:"#5C6B7A", primary:"#2B5C88", accent:"#C8553D", soft:"#DFE8F1", line:"#C9D6E3",
+        wall:"#E4ECF3", wall2:"#D3DFEA", floor:"#B9C7D4", floor2:"#A3B3C2", table:"#7C8EA1", table2:"#68798C", obj:"#2B5C88", obj2:"#3C74A8", plant:"#6FA37A", plant2:"#54865F" },
+    contrast:{ text:13.5, muted:5.1, button:7.0, primary:6.5, accent:4.0 },
+    pros:["Very calm and clean; strongest button contrast", "Feels like a trusted service app"], cons:["Can feel clinical; less homely"] },
+  { id:"C", name:"Garden",
+    c:{ bg:"#F5F6EF", surface:"#FFFFFF", ink:"#252A21", muted:"#5F6656", primary:"#3D6A47", accent:"#A8761B", soft:"#E3E7D5", line:"#CDD3BC",
+        wall:"#EEF0E2", wall2:"#E0E4CF", floor:"#C2B48F", floor2:"#AE9F78", table:"#8A7A57", table2:"#756744", obj:"#3D6A47", obj2:"#4F8259", plant:"#7DAA6C", plant2:"#5E8B50" },
+    contrast:{ text:13.5, muted:5.5, button:6.3, primary:5.8, accent:3.7 },
+    pros:["Natural and restful; links to Farm and outdoor places", "Low visual stress"], cons:["Green and ochre are harder to tell apart for some colour-blind users (labels needed)"] }
+];
+
+function vars(c, font) {
+  return `--bg:${c.bg};--surface:${c.surface};--ink:${c.ink};--muted-c:${c.muted};--primary:${c.primary};--on-primary:${c.onPrimary || "#fff"};--accent:${c.accent};--soft:${c.soft};--soft-line:${c.line};${font ? "--font:" + font : ""}`;
+}
+function scene(c) {
+  return `<svg class="scene" viewBox="0 0 300 160" role="img" aria-label="Low-poly kitchen corner">
+    <polygon points="0,0 300,0 300,92 0,92" fill="${c.wall}"/>
+    <polygon points="0,0 120,0 90,92 0,92" fill="${c.wall2}"/>
+    <polygon points="0,92 300,92 300,160 0,160" fill="${c.floor}"/>
+    <polygon points="0,92 140,92 60,160 0,160" fill="${c.floor2}"/>
+    <polygon points="170,22 238,22 238,72 170,72" fill="${c.surface}" opacity=".85"/>
+    <polygon points="170,22 204,22 204,72 170,72" fill="${c.soft}" opacity=".9"/>
+    <polygon points="70,96 230,96 248,112 52,112" fill="${c.table}"/>
+    <polygon points="60,112 74,112 70,152 62,152" fill="${c.table2}"/><polygon points="226,112 240,112 238,152 230,152" fill="${c.table2}"/>
+    <polygon points="120,96 132,70 156,64 172,72 176,96" fill="${c.obj}"/><polygon points="132,70 156,64 150,96 120,96" fill="${c.obj2}"/>
+    <polygon points="172,74 186,80 176,90" fill="${c.obj}"/>
+    <polygon points="196,96 204,80 214,96" fill="${c.accent}"/><polygon points="204,80 212,72 214,96" fill="${c.accent}" opacity=".8"/>
+    <polygon points="258,92 266,60 276,92" fill="${c.plant}"/><polygon points="248,92 258,66 266,92" fill="${c.plant2}"/><polygon points="266,92 282,70 286,92" fill="${c.plant2}"/>
+    <polygon points="252,92 286,92 282,112 256,112" fill="${c.table2}"/>
+  </svg>`;
+}
+function components(c, font) {
+  return `<div class="theme" style="${vars(c, font)}">
+    <div class="t-bubble">What is <b>this</b>?</div>
+    <div class="t-choices"><div class="t-choice">toaster</div><div class="t-choice sel">kettle</div></div>
+    <div class="t-row"><div class="t-input">Type the word…</div><div class="t-mic">MIC</div></div>
+    <div class="t-card t-hi">You named <b>8 words</b> today — great!</div>
+    <div class="t-row"><div class="t-btn">Continue</div><div class="t-btn soft">Practice hub</div></div>
+  </div>`;
+}
+document.getElementById("palettes").innerHTML = PALETTES.map(p => `
+  <div class="opt">
+    <div><span class="tag">Palette ${p.id}</span>${p.rec ? '<span class="rec">recommended</span>' : ""}<h3>${p.name}</h3></div>
+    ${scene(p.c)}
+    <div class="swatches" style="margin-bottom:14px">${["bg","ink","primary","accent","soft"].map(k => `<div class="sw" style="background:${p.c[k]}"><span>${k}</span></div>`).join("")}</div>
+    ${components(p.c)}
+    <table><tr><th>Contrast (WCAG)</th><th>ratio</th></tr>
+      <tr><td>Text on background</td><td>${p.contrast.text} : 1</td></tr>
+      <tr><td>Secondary text</td><td>${p.contrast.muted} : 1</td></tr>
+      <tr><td>Button text</td><td>${p.contrast.button} : 1</td></tr>
+      <tr><td>Primary on background</td><td>${p.contrast.primary} : 1</td></tr>
+      <tr><td>Accent (shapes only)</td><td>${p.contrast.accent} : 1</td></tr></table>
+    <ul class="pros">${p.pros.map(x => `<li>${x}</li>`).join("")}</ul>
+    <ul class="cons">${p.cons.map(x => `<li>${x}</li>`).join("")}</ul>
+  </div>`).join("");
+
+const HC = [
+  { name:"High contrast — light", c:{ bg:"#FFFFFF", surface:"#FFFFFF", ink:"#000000", muted:"#333333", primary:"#0047AB", accent:"#8A3A00", soft:"#F0F0F0", line:"#000000" }, note:"Text 21:1 · button text 8.4:1 · black borders" },
+  { name:"High contrast — dark", c:{ bg:"#000000", surface:"#000000", ink:"#FFFFFF", muted:"#D6D6D6", primary:"#FFD60A", onPrimary:"#000000", accent:"#7FDBFF", soft:"#1A1A1A", line:"#FFFFFF" }, note:"Text 21:1 · button text 14.9:1 · white borders" }
+];
+document.getElementById("hc").innerHTML = HC.map(h => `<div class="opt"><h3>${h.name}</h3>${components(h.c)}<div style="font-size:13px;color:var(--muted)">${h.note}</div></div>`).join("");
+
+const P0 = PALETTES[0].c;
+const ORBS = [
+  { id:"1", name:"Faceted gem", rec:true, pros:["Matches the low-poly world", "Reads clearly when small"], cons:["Needs care so facets don't look sharp or cold"],
+    draw:(cls) => `<g class="${cls}">
+      <polygon points="50,14 79,31 79,69 50,86 21,69 21,31" fill="${P0.primary}"/>
+      <polygon points="50,14 79,31 50,48" fill="#3E9C96"/><polygon points="50,14 21,31 50,48" fill="#2A847E"/>
+      <polygon points="21,31 21,69 50,48" fill="#196460"/><polygon points="79,31 79,69 50,48" fill="#2E8F89"/>
+      <polygon points="21,69 50,86 50,48" fill="#155450"/><polygon points="79,69 50,86 50,48" fill="#1F6F6B"/>
+      <polygon points="50,24 60,34 50,40 40,34" fill="#ffffff" opacity=".35"/></g>` },
+  { id:"2", name:"Soft orb, faceted halo", pros:["Very calm; closest to familiar assistants"], cons:["Less connected to the low-poly style", "Soft glow can look blurry on small screens"],
+    draw:(cls) => `<defs><radialGradient id="g2" cx="38%" cy="35%"><stop offset="0" stop-color="#9fd3cf"/><stop offset="1" stop-color="${P0.primary}"/></radialGradient></defs>
+      <g class="spin" opacity=".55">${Array.from({length:10},(_,i)=>{const a=i*36*Math.PI/180;const x=50+40*Math.cos(a),y=50+40*Math.sin(a);return `<polygon points="${x},${y-4} ${x+4},${y+3} ${x-4},${y+3}" fill="${P0.accent}"/>`}).join("")}</g>
+      <g class="${cls}"><circle cx="50" cy="50" r="30" fill="url(#g2)"/></g>` },
+  { id:"3", name:"Layered light", pros:["Warm and playful", "Easy to animate for emotions"], cons:["Can read as decoration rather than a button", "May feel young for adults"],
+    draw:(cls) => `<g class="${cls}"><circle cx="42" cy="46" r="24" fill="${P0.primary}" opacity=".85"/><circle cx="58" cy="46" r="24" fill="${P0.accent}" opacity=".75"/><circle cx="50" cy="60" r="24" fill="#E7B65C" opacity=".75"/></g>` }
+];
+function orbStates(o) {
+  const ring = `<circle cx="50" cy="50" r="30" fill="none" stroke="${P0.primary}" stroke-width="3" class="rip"/><circle cx="50" cy="50" r="30" fill="none" stroke="${P0.primary}" stroke-width="3" class="rip d2"/>`;
+  return `<div class="orbs">
+    <div class="orbcell"><svg viewBox="0 0 100 100">${o.draw("breathe")}</svg>idle</div>
+    <div class="orbcell"><svg viewBox="0 0 100 100">${ring}${o.draw("")}</svg>listening</div>
+    <div class="orbcell"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="${P0.accent}" stroke-width="4"/>${o.draw("offer")}</svg>offering help</div>
+  </div>`;
+}
+document.getElementById("orbs").innerHTML = ORBS.map(o => `<div class="opt">
+  <div><span class="tag">Orb ${o.id}</span>${o.rec ? '<span class="rec">recommended</span>' : ""}<h3>${o.name}</h3></div>
+  ${orbStates(o)}
+  <ul class="pros">${o.pros.map(x => `<li>${x}</li>`).join("")}</ul><ul class="cons">${o.cons.map(x => `<li>${x}</li>`).join("")}</ul></div>`).join("");
+
+const TYPES = [
+  { name:"Atkinson Hyperlegible", font:"'Atkinson Hyperlegible', system-ui, sans-serif", rec:true,
+    pros:["Designed for low vision: letters that are easy to tell apart (I l 1, O 0)", "Free licence (OFL)"], cons:["Slightly wide; long words need more space"] },
+  { name:"Lexend", font:"'Lexend', system-ui, sans-serif",
+    pros:["Designed to make reading easier; wide spacing", "Free licence (OFL)"], cons:["Looks a little informal at large sizes"] },
+  { name:"System font (Segoe UI / Roboto)", font:"system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    pros:["Familiar; no download"], cons:["Different on each device; less legible letter shapes"] }
+];
+document.getElementById("types").innerHTML = TYPES.map(t => `<div class="opt">
+  <div>${t.rec ? '<span class="rec" style="margin-left:0">recommended</span>' : ""}<h3>${t.name}</h3></div>
+  <div class="type" style="font-family:${t.font}">
+    <div class="big">What is this?</div>
+    <div class="mid">You <b>boil water</b> in it.</div>
+    <div>Il1 O0 rn m — The shop opens at 9 and closes at 6 on Saturday.</div>
+  </div>
+  ${components(P0, t.font)}
+  <ul class="pros">${t.pros.map(x => `<li>${x}</li>`).join("")}</ul><ul class="cons">${t.cons.map(x => `<li>${x}</li>`).join("")}</ul></div>`).join("");
+</script>
+</body>
+</html>

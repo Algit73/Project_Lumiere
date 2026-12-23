@@ -1,0 +1,62 @@
+# Lumiere — Status: where we are now
+
+> The single place that says which step is in progress. Updated by the planner every time a step starts, finishes or waits. Plan: `plan/README.md`.
+
+## Now
+
+| | |
+|---|---|
+| **Phase** | 0 — Define (`plan/phase-0-define/README.md`, checklist `plan/phase-0-define/ACTION-PLAN.md`) |
+| **Step** | **0D — Feasibility spikes** (the only part of phase 0 left) |
+| **Owner** | Implementer, scheduled by the author |
+| **Started** | — |
+| **What is happening** | 0A, 0B and 0C are done. The spikes (speech recognition, pronunciation, AI gateway, phone budget, UI per surface) are ready to hand off; their thresholds are fixed in `plan/phase-0-define/README.md` §6 |
+| **Waiting on** | The author: when to bring in the implementer for 0D |
+| **Done when** | AT-0-01 to AT-0-11 measured and ADRs 0008+ written; then phase 1 can start |
+
+## Next
+
+| Step | What | Owner |
+|---|---|---|
+| 0D.0 | Prepare the reference and the branch: the author decides about the uncommitted prototype work and commits `docs/`; tag `prototype-final`; branch `lumiere-v1`; short path | Author + implementer |
+| 0D.1–0D.5 | Feasibility spikes (hand-off ready) | Implementer |
+| 1.1 | Project reset on `lumiere-v1` (after phase 0 exit) | Implementer |
+| Leftover drawings | XR keyboard, view switch, chat redo, fifth journey — when their phase comes | Planner |
+
+## Waiting on the author
+
+| Item | Where |
+|---|---|
+| Choose a design direction | `Design/design-options.html` |
+| What to do with the uncommitted prototype work on `tts-experiment` (commit or discard) before it is tagged; commit `docs/` (step 0D.0) | `plan/phase-0-define/ACTION-PLAN.md` 0D.0 |
+| Open decisions: recognition demo objects, map provider and location, reading sources, first role-plays | `ROADMAP.md` |
+| To discuss: therapist supervision, friends (experimental), webcam hands (experimental), pets | `BACKLOG.md` §7 |
+
+## Done (log)
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-12-16 | 0A.1 Goals review | Priorities confirmed |
+| 2026-12-16 | 0A.2 Users and ages | Adults (18–64) first |
+| 2026-12-16 | 0A.3 Accessibility | All requirements from phase 1, except headset hand alternatives |
+| 2026-12-16 | 0A.4 Skill map | `plan/phase-0-define/skill-map.md` confirmed as the starting assumption |
+| 2026-12-16 | 0B.1 Design board | `Design/storyboard.html`, filters by phase and surface |
+| 2026-12-17 | 0B.2 Journeys (4 of 5) | Naming session, first day, reading, bank |
+| 2026-12-17 | 0B.3 Wireframes (41 screens) | PC, tablet, phone, phone and tablet AR, XR headset |
+| 2026-12-17 | 0B.4 Orientation rules | `EXPERIENCE.md` §4 |
+| 2026-12-17 | Documents | All documents moved into `docs/`; this status page added |
+| 2026-12-17 | 0B.5 Design options page | Palettes, high contrast, orb styles, type, spacing; orb replaced by the author's logo |
+| 2026-12-17 | Mocks v2 | Naming round, offer help, Lumiere panel, Lumiere listening × portrait, landscape, tablet, PC; 4 palettes; orb study |
+| 2026-12-17 | Decisions | Hold time adjustable (about 1 s); several palettes for personalisation; font not the main concern |
+| 2026-12-17 | Mocks v2 revised | Controls page, palette-tinted glass and veil, Lumiere layer, effects levels, section names, dock options |
+| 2026-12-17 | Decisions | Phone-landscape dock: option A; the orb's colours follow the palette |
+| 2026-12-17 | 0B.5 Design system v0 | Mocks v2 accepted in general; refined per section later |
+| 2026-12-17 | 0B.6 Orb 3D prototype | `Design/mocks-v2/orb3d.html` — shader, nine states, palettes, effects levels |
+| 2026-12-17 | 0C.1 Content model | `plan/phase-0-define/content-model/`: schemas, two example packs, evidence record, validator (7 of 7 broken copies caught) |
+| 2026-12-17 | 0C.2 Architecture review | Accepted with the plans |
+| 2026-12-17 | 0C.3 Decision records | `adr/0001`–`0007` (0004 changed: JSON Lines store instead of SQLite) |
+| 2026-12-17 | 0C.4 Legacy audit | `plan/phase-0-define/legacy-audit.md`, 134 scripts |
+| 2026-12-17 | 0C.5 Test gate | Specification in `plan/01-testing-standard.md` §2 |
+| 2026-12-22 | Documents | One folder per phase in `plan/` (README + outputs + reports); phase 0 outputs moved into `plan/phase-0-define/`; content-model page rewritten in plain language; how the parts of phase 0 work together (`plan/phase-0-define/README.md`) |
+| 2026-12-22 | Documents | Action plan for every phase (`plan/phase-*/ACTION-PLAN.md`): feature checklist, every step with why, what to do, example, done when, tests and sources |
+| 2026-12-22 | Documents | Every action plan starts with section 0 "Before you start": the project in brief (what, goals, architecture, the domain spine, old prototype versus new build with a glossary of confusing names, where the project stands, this phase in context). New step 0D.0: tag and branch before the spikes (1.1 is now only the project reset). Action plans are generated from `plan/tools/action-plans/` |

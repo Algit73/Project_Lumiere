@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumiere Orb 3D</title>
+<style>
+  /* Lumiere orb, 3D prototype (step 0B.6). One fragment shader on a square: an impostor sphere (no mesh),
+     drifting colour layers at two depths (snow globe), soap-bubble iridescence on the rim, glass highlight,
+     the L as a raised tube. Written so the shader ports directly to Unity (HLSL / Shader Graph). */
+  :root { --page:#eef2f1; --card:#fff; --text:#16262E; --muted:#4E6068; --line:#d3dfdc; --hl:#11668A; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page:#0f1518; --card:#182126; --text:#e8eef0; --muted:#9db0b6; --line:#2c393e; --hl:#62C9DC; } }
+  :root[data-theme="dark"] { --page:#0f1518; --card:#182126; --text:#e8eef0; --muted:#9db0b6; --line:#2c393e; --hl:#62C9DC; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:22px; margin:0 0 4px; } p { color:var(--muted); margin:4px 0 12px; max-width:760px; }
+  .layout { display:grid; grid-template-columns:minmax(260px, 420px) 1fr; gap:18px; align-items:start; }
+  @media (max-width:760px) { .layout { grid-template-columns:1fr; } }
+  .stagebox { background:radial-gradient(circle at 50% 45%, #ffffff10, #00000010), var(--card); border:1px solid var(--line); border-radius:18px; aspect-ratio:1; display:grid; place-items:center; overflow:hidden; }
+  canvas { width:100%; height:100%; display:block; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 14px; }
+  .group { margin-bottom:12px; } .group h3 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 6px; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; }
+  button { font:inherit; font-size:14px; border:1px solid var(--line); background:transparent; color:var(--text); border-radius:999px; padding:6px 12px; cursor:pointer; }
+  button[aria-pressed="true"] { background:var(--hl); border-color:var(--hl); color:#fff; }
+  .note { font-size:13px; color:var(--muted); }
+  .fallback { padding:20px; text-align:center; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lumiere orb — 3D prototype</h1>
+  <p>Drag nothing, just watch: the colours drift inside at two depths like a snow globe, the rim shimmers like a soap bubble, the glass catches the light, and the <b>L</b> floats inside as a rounded tube. Pick a state and a palette; changes blend smoothly.</p>
+  <div class="layout">
+    <div class="stagebox"><canvas id="c" width="840" height="840" aria-label="Lumiere orb animation"></canvas></div>
+    <div class="panel">
+      <div class="group"><h3>State</h3><div class="btns" id="states"></div></div>
+      <div class="group"><h3>Palette (sets the orb's colours)</h3><div class="btns" id="palettes"></div></div>
+      <div class="group"><h3>Effects level</h3><div class="btns" id="effects"></div></div>
+      <div class="note">How it becomes Unity: the fragment shader below ports to HLSL or Shader Graph almost line by line, on a UI quad (screen) or on a small sphere (XR). States and palettes are a few shader values set by the Assistant module; "solid" swaps it for a still image. Reduced motion freezes the drift.</div>
+    </div>
+  </div>
+</main>
+
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec3 uColA, uColB, uColC;      // palette gradient: start, middle, end
+uniform float uFlow;                   // drift speed
+uniform float uBright;                 // overall brightness
+uniform float uSat;                    // saturation (offline = low)
+uniform float uScale;                  // pulse / bounce scale
+uniform float uLift;                   // vertical bounce offset
+uniform float uWobble;                 // rotation wobble (encouraging)
+uniform float uRing;                   // listening rings 0..1
+uniform float uGlow;                   // offering-help glow 0..1
+uniform float uIris;                   // iridescence strength
+uniform vec2 uL[40];                   // the L hook as a polyline (sphere space)
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.02; a *= 0.5; } return v; }
+vec3 sat(vec3 c, float s) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return mix(vec3(l), c, s); }
+
+// distance to the L polyline, and the direction away from it
+float sdL(vec2 p, out vec2 away) {
+  float best = 1e9; away = vec2(0.0);
+  for (int i = 0; i < 39; i++) {
+    vec2 a = uL[i], b = uL[i + 1], pa = p - a, ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    vec2 d = pa - ba * h; float l = length(d);
+    if (l < best) { best = l; away = d / max(l, 1e-5); }
+  }
+  return best;
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy * 2.0 - uRes) / min(uRes.x, uRes.y);
+  uv.y -= uLift;
+  float cw = cos(uWobble), sw = sin(uWobble);
+  uv = mat2(cw, -sw, sw, cw) * uv;
+  float R = 0.74 * uScale;
+  vec2 p = uv / R;                 // unit sphere space
+  float r = length(p);
+  vec4 col = vec4(0.0);
+
+  // ---- outside the sphere: offering-help glow and listening rings ----
+  if (r > 1.0) {
+    float glow = uGlow * exp(-(r - 1.0) * 7.0) * 0.85;
+    float rings = 0.0;
+    for (int k = 0; k < 2; k++) {
+      float ph = fract(uTime * 0.75 + float(k) * 0.5);
+      float rr = 1.0 + ph * 0.45;
+      rings += uRing * (1.0 - ph) * smoothstep(0.035, 0.0, abs(r - rr));
+    }
+    vec3 gc = mix(uColA, uColC, 0.5) * 1.15;
+    float a = clamp(glow + rings, 0.0, 1.0);
+    gl_FragColor = vec4(gc * a, a);
+    return;
+  }
+
+  // ---- sphere surface ----
+  vec3 N = vec3(p, sqrt(max(0.0, 1.0 - r * r)));
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  float fres = pow(1.0 - N.z, 2.2);
+  float t = uTime * uFlow;
+
+  // snow globe: two colour layers at different depths, refracted by the curvature
+  vec2 q1 = p * (1.0 + 0.35 * N.z) + vec2(0.0, -t * 0.05);
+  vec2 w = vec2(fbm(q1 * 1.6 + t * 0.12), fbm(q1 * 1.6 - t * 0.10 + 3.1));
+  float f1 = fbm(q1 * 1.4 + w * 1.7 + t * 0.07);
+  vec2 q2 = p * (0.7 + 0.2 * N.z) + vec2(t * 0.04, 0.0);
+  float f2 = fbm(q2 * 2.4 - w.yx * 1.2 - t * 0.09);
+  float diag = clamp(0.5 + 0.38 * (p.y - p.x) * 0.9 + (f1 - 0.5) * 0.9, 0.0, 1.0);
+  vec3 base = diag > 0.5 ? mix(uColB, uColA, (diag - 0.5) * 2.0) : mix(uColC, uColB, diag * 2.0);
+  vec3 glowLayer = mix(uColA, vec3(1.0), 0.35) * smoothstep(0.55, 0.85, f2) * 0.55;
+  vec3 inner = base + glowLayer;
+  inner *= 0.82 + 0.28 * N.z;                                   // depth shading
+
+  // the L: a raised rounded tube inside the sphere, with a soft shadow on the colours behind it
+  vec2 away;
+  float d = sdL(p, away);
+  float wL = 0.115;
+  vec2 awayS;
+  float ds = sdL(p - vec2(0.035, -0.045), awayS);
+  inner *= 1.0 - 0.35 * smoothstep(wL + 0.06, wL - 0.02, ds);
+  float tube = smoothstep(wL, wL - 0.012, d);
+  if (tube > 0.0) {
+    float h = sqrt(max(0.0, 1.0 - (d / wL) * (d / wL)));
+    vec3 Nt = normalize(vec3(away * (1.0 - h) * 1.1, h));
+    vec3 Lt = normalize(vec3(-0.45, 0.6, 0.65));
+    float diff = 0.55 + 0.45 * max(dot(Nt, Lt), 0.0);
+    float spec = pow(max(dot(reflect(-Lt, Nt), V), 0.0), 28.0) * 0.6;
+    vec3 tubeCol = vec3(0.95, 0.97, 0.98) * diff + spec;
+    inner = mix(inner, tubeCol, tube * 0.97);
+  }
+
+  // glass: highlight, glint, rim, soap-bubble iridescence
+  vec3 Lg = normalize(vec3(-0.55, 0.62, 0.55));
+  float spec = pow(max(dot(reflect(-Lg, N), V), 0.0), 60.0);
+  float soft = pow(max(dot(reflect(-Lg, N), V), 0.0), 8.0) * 0.18;
+  float glint = smoothstep(0.06, 0.0, length(p - vec2(0.46, -0.52))) * 0.5;
+  vec3 iris = 0.5 + 0.5 * cos(6.2831 * (fres * 1.6 + f1 * 0.6 + t * 0.05 + vec3(0.0, 0.33, 0.67)));
+  vec3 c = inner;
+  c += iris * fres * uIris * 0.55;
+  c += vec3(1.0) * (spec * 0.9 + soft + glint);
+  c += mix(uColA, vec3(1.0), 0.5) * fres * 0.35;                 // bright rim
+  c = sat(c, uSat) * uBright;
+  float edge = smoothstep(1.0, 0.985, r);
+  gl_FragColor = vec4(c * edge, edge);
+}
+</script>
+<script id="vs" type="x-shader/x-vertex">
+attribute vec2 pos; void main() { gl_Position = vec4(pos, 0.0, 1.0); }
+</script>
+<script>
+const PALETTES = {
+  lumiere: ["#22E09A", "#1BA6B0", "#1B5ED0"],
+  warm:    ["#F2B27A", "#D8735A", "#2F8A85"],
+  sky:     ["#8FD3FF", "#4C8ED6", "#2B4F9A"],
+  garden:  ["#C9E27A", "#6FB06A", "#2F6B4A"],
+  night:   ["#5BE7C4", "#3A7BD5", "#2B2F8F"]
+};
+// target values per state; current values ease toward them so states blend smoothly
+const STATES = {
+  idle:        { flow: 0.6, bright: 1.0, sat: 1.0, ring: 0, glow: 0, iris: 0.8 },
+  attention:   { flow: 0.9, bright: 1.12, sat: 1.05, ring: 0, glow: 0.15, iris: 1.0 },
+  listening:   { flow: 1.0, bright: 1.05, sat: 1.05, ring: 1, glow: 0, iris: 0.9 },
+  thinking:    { flow: 2.6, bright: 1.02, sat: 1.0, ring: 0, glow: 0, iris: 1.2 },
+  speaking:    { flow: 1.2, bright: 1.06, sat: 1.0, ring: 0, glow: 0, iris: 0.9, pulse: 1 },
+  offering:    { flow: 0.8, bright: 1.08, sat: 1.05, ring: 0, glow: 1, iris: 1.0 },
+  happy:       { flow: 1.4, bright: 1.18, sat: 1.15, ring: 0, glow: 0.3, iris: 1.3, bounce: 1 },
+  encouraging: { flow: 0.7, bright: 1.0, sat: 0.95, ring: 0, glow: 0.2, iris: 0.7, wobble: 1 },
+  offline:     { flow: 0.12, bright: 0.85, sat: 0.2, ring: 0, glow: 0, iris: 0.2 }
+};
+const EFFECTS = { full: 1, light: 0.35, solid: 0 };
+
+const canvas = document.getElementById("c");
+const gl = canvas.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: true });
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let state = "idle", palette = "lumiere", effects = "full";
+
+function hex(h) { return [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255); }
+// sample the logo's L path (cubic Béziers in a 500 x 500 box) into 40 points in sphere space
+function sampleL() {
+  const segs = [[[180,78],[232,128],[228,192],[186,234]], [[186,234],[124,292],[146,374],[250,374]], [[250,374],[318,374],[346,326],[346,280]]];
+  const pts = [];
+  segs.forEach((s, si) => {
+    const n = si === 2 ? 14 : 13;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - (si === 2 ? 1 : 0));
+      const mt = 1 - t;
+      const x = mt*mt*mt*s[0][0] + 3*mt*mt*t*s[1][0] + 3*mt*t*t*s[2][0] + t*t*t*s[3][0];
+      const y = mt*mt*mt*s[0][1] + 3*mt*mt*t*s[1][1] + 3*mt*t*t*s[2][1] + t*t*t*s[3][1];
+      pts.push((x - 262) / 250 * 1.02, -(y - 228) / 250 * 1.02);
+    }
+  });
+  while (pts.length < 80) pts.push(pts[pts.length - 2], pts[pts.length - 1]);
+  return new Float32Array(pts.slice(0, 80));
+}
+
+if (!gl) {
+  document.querySelector(".stagebox").innerHTML = '<div class="fallback">This browser cannot show WebGL. The still orb study is in orb.html.</div>';
+} else {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, document.getElementById("vs").textContent));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, document.getElementById("fs").textContent));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "pos"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = n => gl.getUniformLocation(prog, n);
+  gl.uniform2fv(U("uL"), sampleL());
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  const q0 = new URLSearchParams(location.search).get("palette");
+  const p0 = PALETTES[q0] || PALETTES.lumiere;
+  const cur = { flow: .6, bright: 1, sat: 1, ring: 0, glow: 0, iris: .8, colA: hex(p0[0]), colB: hex(p0[1]), colC: hex(p0[2]) };
+  let last = performance.now(), clock = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const fx = EFFECTS[effects];
+    const tgt = STATES[state];
+    const k = 1 - Math.exp(-dt * 4);                              // smooth blending between states
+    for (const key of ["flow", "bright", "sat", "ring", "glow", "iris"]) cur[key] += ((tgt[key] ?? 0) - cur[key]) * k;
+    const pal = PALETTES[palette].map(hex);
+    ["colA", "colB", "colC"].forEach((c, i) => { cur[c] = cur[c].map((v, j) => v + (pal[i][j] - v) * k); });
+    const motion = reduce ? 0 : fx;
+    clock += dt * (0.25 + 0.75 * motion);
+    const pulse = tgt.pulse ? 1 + 0.04 * Math.sin(clock * 11) * Math.abs(Math.sin(clock * 3.1)) : 1;
+    const breathe = 1 + 0.02 * Math.sin(clock * 1.6) * motion;
+    const bounce = tgt.bounce ? Math.abs(Math.sin(clock * 3.2)) * 0.06 * motion : 0;
+    const wobble = tgt.wobble ? Math.sin(clock * 3.0) * 0.08 * motion : 0;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(U("uRes"), canvas.width, canvas.height);
+    gl.uniform1f(U("uTime"), clock);
+    gl.uniform3fv(U("uColA"), cur.colA); gl.uniform3fv(U("uColB"), cur.colB); gl.uniform3fv(U("uColC"), cur.colC);
+    gl.uniform1f(U("uFlow"), cur.flow * motion);
+    gl.uniform1f(U("uBright"), cur.bright); gl.uniform1f(U("uSat"), cur.sat);
+    gl.uniform1f(U("uScale"), pulse * breathe); gl.uniform1f(U("uLift"), bounce); gl.uniform1f(U("uWobble"), wobble);
+    gl.uniform1f(U("uRing"), cur.ring * (motion > 0 ? 1 : 0)); gl.uniform1f(U("uGlow"), cur.glow); gl.uniform1f(U("uIris"), cur.iris * (0.3 + 0.7 * fx));
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+const q = new URLSearchParams(location.search);
+if (q.get("state") && STATES[q.get("state")]) state = q.get("state");
+if (q.get("palette") && PALETTES[q.get("palette")]) palette = q.get("palette");
+function buttons(id, items, get, set) {
+  const el = document.getElementById(id);
+  el.innerHTML = items.map(k => `<button data-k="${k}">${k}</button>`).join("");
+  const refresh = () => el.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === get()));
+  el.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { set(b.dataset.k); refresh(); } });
+  refresh();
+}
+buttons("states", Object.keys(STATES), () => state, v => state = v);
+buttons("palettes", Object.keys(PALETTES), () => palette, v => palette = v);
+buttons("effects", Object.keys(EFFECTS), () => effects, v => effects = v);
+</script>
+</body>
+</html>

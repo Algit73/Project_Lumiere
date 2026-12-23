@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumiere Orb Study</title>
+<style>
+  /* Draft orb study (step 0B.6): the logo as a living orb — colours drift inside like light in a snow globe or a soap bubble. */
+  :root { --page:#eef2f1; --card:#fff; --text:#16262E; --muted:#4E6068; --line:#d3dfdc; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page:#11171a; --card:#1a2226; --text:#e8eef0; --muted:#9db0b6; --line:#2c393e; } }
+  :root[data-theme="dark"] { --page:#11171a; --card:#1a2226; --text:#e8eef0; --muted:#9db0b6; --line:#2c393e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:24px; margin:0 0 6px; } p { color:var(--muted); max-width:760px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-top:16px; }
+  .cell { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 12px; text-align:center; }
+  .cell h3 { margin:12px 0 2px; font-size:16px; } .cell div.d { font-size:13px; color:var(--muted); }
+  .wrap { position:relative; width:160px; height:160px; margin:0 auto; display:grid; place-items:center; }
+  .orb { position:relative; width:140px; height:140px; border-radius:50%; overflow:hidden;
+    background:linear-gradient(135deg,#22E09A 0%,#1BA6B0 50%,#1B5ED0 100%);
+    box-shadow: inset 0 -14px 30px rgba(10,40,90,.38), inset 0 10px 22px rgba(255,255,255,.35), 0 10px 30px rgba(20,60,120,.28); }
+  .blob { position:absolute; border-radius:50%; filter:blur(16px); mix-blend-mode:screen; opacity:.8; }
+  .b1 { width:70%; height:70%; left:-10%; top:-5%; background:#3DF2B0; animation:d1 var(--t1,7s) ease-in-out infinite; }
+  .b2 { width:65%; height:65%; right:-15%; bottom:-10%; background:#2B7BFF; animation:d2 var(--t2,9s) ease-in-out infinite; }
+  .b3 { width:45%; height:45%; left:30%; top:35%; background:#7FE9FF; opacity:.6; animation:d3 var(--t3,6s) ease-in-out infinite; }
+  .shine { position:absolute; left:14%; top:8%; width:46%; height:30%; border-radius:50%; background:radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%); transform:rotate(-20deg); }
+  .glint { position:absolute; right:18%; bottom:16%; width:12%; height:8%; border-radius:50%; background:rgba(255,255,255,.55); filter:blur(1px); }
+  .rim { position:absolute; inset:0; border-radius:50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.4); }
+  svg.L { position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 2px 3px rgba(0,40,80,.45)); }
+  @keyframes d1 { 0%,100% { transform:translate(0,0) scale(1); } 50% { transform:translate(30%,25%) scale(1.15); } }
+  @keyframes d2 { 0%,100% { transform:translate(0,0) scale(1); } 50% { transform:translate(-35%,-20%) scale(.9); } }
+  @keyframes d3 { 0%,100% { transform:translate(0,0); } 33% { transform:translate(-30%,10%); } 66% { transform:translate(15%,-30%); } }
+  @keyframes breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.05); } }
+  @keyframes ring { 0% { transform:scale(1); opacity:.9; } 100% { transform:scale(1.5); opacity:0; } }
+  @keyframes pulse { 0%,100% { transform:scale(1); } 30% { transform:scale(1.07); } 60% { transform:scale(.98); } }
+  @keyframes bounce { 0%,100% { transform:translateY(0); } 30% { transform:translateY(-12px); } 50% { transform:translateY(0); } 65% { transform:translateY(-5px); } }
+  @keyframes wobble { 0%,100% { transform:rotate(0); } 25% { transform:rotate(-5deg); } 75% { transform:rotate(5deg); } }
+  .s-idle .orb { animation:breathe 4s ease-in-out infinite; }
+  .s-attention .orb { transform:scale(1.06); filter:brightness(1.08); animation:breathe 2.4s ease-in-out infinite; }
+  .s-listening .ring { position:absolute; width:140px; height:140px; border-radius:50%; border:4px solid #22E09A; animation:ring 1.2s ease-out infinite; }
+  .s-listening .ring.r2 { animation-delay:.6s; border-color:#1B5ED0; }
+  .s-thinking .orb { --t1:2.2s; --t2:2.8s; --t3:1.8s; }
+  .s-speaking .orb { animation:pulse .9s ease-in-out infinite; }
+  .s-offer .glow { position:absolute; width:140px; height:140px; border-radius:50%; box-shadow:0 0 0 7px rgba(34,224,154,.5), 0 0 34px 12px rgba(34,224,154,.45); animation:breathe 1.6s ease-in-out infinite; }
+  .s-happy .orb { animation:bounce 1.6s ease-in-out infinite; filter:brightness(1.12) saturate(1.2); }
+  .s-encouraging .orb { animation:wobble 2.2s ease-in-out infinite; filter:sepia(.15) saturate(1.1); }
+  .s-offline .orb { filter:grayscale(.75) brightness(.95); --t1:20s; --t2:24s; --t3:18s; animation:breathe 7s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .orb, .blob, .ring, .glow { animation:none !important; } }
+  .how { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin-top:18px; font-size:15px; }
+  .how b { color:var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lumiere's orb — draft study</h1>
+  <p>Your logo becomes the orb: the gradient is a sphere, and soft lights drift inside it like light in a snow globe or reflections on a big soap bubble; a highlight and a rim make it glassy; the <b>L</b> hook stays in the middle. Each state changes only motion, brightness and a ring — never the shape — so Lumiere is always recognisable.</p>
+  <div class="grid" id="g"></div>
+  <div class="how">
+    <b>How it would be built in Unity:</b> one circular UI element with a small shader — two or three soft colour fields moved by slow noise (the drifting light), a fresnel rim and a fixed highlight (the glass), the L as a white shape on top. States change a few shader values (speed, brightness, ring). Cheap enough for phones; "reduce motion" freezes the drift. In XR the same shader is used on a small sphere.
+  </div>
+</main>
+<script>
+const L = "M180,78 C232,128 228,192 186,234 C124,292 146,374 250,374 C318,374 346,326 346,280";
+const STATES = [
+  ["idle","Idle","slow breathing; lights drift slowly"],
+  ["attention","Attention","hovered or looked at; brighter, a little bigger"],
+  ["listening","Listening","rings follow your voice"],
+  ["thinking","Thinking","lights swirl faster; replaces any spinner"],
+  ["speaking","Speaking","pulses with Lumiere's voice"],
+  ["offer","Offering help","soft green glow; 'Need a hand?'"],
+  ["happy","Happy","a small bounce, brighter"],
+  ["encouraging","Encouraging","a gentle wobble, warm tint; never red"],
+  ["offline","Offline","grey and very slow"]
+];
+document.getElementById("g").innerHTML = STATES.map(([k, n, d]) => `<div class="cell s-${k}"><div class="wrap">
+  ${k === "listening" ? '<div class="ring"></div><div class="ring r2"></div>' : ""}${k === "offer" ? '<div class="glow"></div>' : ""}
+  <div class="orb"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="shine"></div><div class="glint"></div><div class="rim"></div>
+  <svg class="L" viewBox="0 0 500 500"><path d="${L}" fill="none" stroke="#F4F4F4" stroke-width="62" stroke-linecap="round"/></svg></div></div>
+  <h3>${n}</h3><div class="d">${d}</div></div>`).join("");
+</script>
+</body>
+</html>

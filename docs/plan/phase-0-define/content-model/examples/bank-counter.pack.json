@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "scenario": {
+    "id": "services",
+    "name": "Shops and services",
+    "description": "Café, shop, pharmacy, post office, bank and doctor's reception.",
+    "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 },
+    "places": ["services.bank-counter"],
+    "views": ["3d", "first-person", "ar", "headset"]
+  },
+  "places": [
+    {
+      "id": "services.bank-counter",
+      "name": "Bank counter",
+      "scene": "Scenarios/Shared/ServiceCounter",
+      "anchor": "CounterRoot",
+      "realWorldScale": 1.0,
+      "tabletopScale": 0.08,
+      "entities": ["services.bank.employee", "services.bank.cash-machine", "services.bank.card"]
+    }
+  ],
+  "entities": [
+    {
+      "id": "services.bank.employee",
+      "kind": "character",
+      "name": "Maya",
+      "lexicon": "word.bank-employee",
+      "place": "services.bank-counter",
+      "model": "Characters/Maya",
+      "description": "Maya works at the bank.",
+      "affordances": ["select", "talk"],
+      "character": { "ageRange": "adult", "gender": "female", "creature": "human", "bio": "A calm, helpful bank employee.", "personality": ["calm", "clear"], "roles": ["bank-employee", "customer"] },
+      "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 }
+    },
+    {
+      "id": "services.bank.cash-machine",
+      "kind": "item",
+      "name": "Cash machine",
+      "lexicon": "word.cash-machine",
+      "place": "services.bank-counter",
+      "model": "Scenarios/Shared/Models/CashMachine",
+      "description": "You take out money here.",
+      "use": "It gives you money from your account.",
+      "affordances": ["select", "inspect", "use"],
+      "parts": [ { "name": "screen", "lexicon": "word.screen" }, { "name": "keypad", "lexicon": "word.keypad" } ],
+      "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 }
+    },
+    {
+      "id": "services.bank.card",
+      "kind": "item",
+      "name": "Bank card",
+      "lexicon": "word.bank-card",
+      "place": "services.bank-counter",
+      "description": "Your card for the bank.",
+      "use": "You pay or take out money with it.",
+      "affordances": ["select", "inspect", "pick-up", "put-down"],
+      "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 }
+    }
+  ],
+  "lexicon": [
+    { "id": "word.bank-employee", "word": "bank employee", "partOfSpeech": "phrase", "phonemes": ["b", "æ", "ŋ", "k", "ɪ", "m", "p", "l", "ɔɪ", "iː"], "syllables": ["bank", "em", "ploy", "ee"], "stress": 3, "firstSound": "/b/", "category": "person at work", "frequencyBand": 3, "definitions": { "1": "A person who works at the bank." }, "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 } },
+    { "id": "word.cash-machine", "word": "cash machine", "partOfSpeech": "phrase", "phonemes": ["k", "æ", "ʃ", "m", "ə", "ʃ", "iː", "n"], "syllables": ["cash", "ma", "chine"], "stress": 2, "firstSound": "/k/", "category": "machine", "frequencyBand": 3, "definitions": { "1": "It gives you money." }, "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 } },
+    { "id": "word.bank-card", "word": "bank card", "partOfSpeech": "phrase", "phonemes": ["b", "æ", "ŋ", "k", "k", "ɑː", "d"], "syllables": ["bank", "card"], "stress": 0, "firstSound": "/b/", "category": "money", "frequencyBand": 3, "definitions": { "1": "A card for your money." }, "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 } },
+    { "id": "word.screen", "word": "screen", "partOfSpeech": "noun", "phonemes": ["s", "k", "r", "iː", "n"], "syllables": ["screen"], "stress": 0, "firstSound": "/s/", "category": "part", "frequencyBand": 2, "definitions": { "1": "The part that shows words." }, "tags": { "age": ["adult", "older-adult", "teen", "child"], "level": 2 } },
+    { "id": "word.keypad", "word": "keypad", "partOfSpeech": "noun", "phonemes": ["k", "iː", "p", "æ", "d"], "syllables": ["key", "pad"], "stress": 0, "firstSound": "/k/", "category": "part", "frequencyBand": 4, "definitions": { "1": "The buttons with numbers." }, "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 } },
+    { "id": "word.withdraw", "word": "take out", "partOfSpeech": "verb", "phonemes": ["t", "eɪ", "k", "aʊ", "t"], "syllables": ["take", "out"], "stress": 1, "firstSound": "/t/", "category": "money action", "frequencyBand": 2, "definitions": { "1": "Get money from your account." }, "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 } }
+  ],
+  "activities": [
+    {
+      "id": "services.bank.roleplay",
+      "type": "role-play",
+      "title": "At the bank",
+      "skills": { "primary": "S9", "also": ["S1", "S2", "S6"] },
+      "modes": ["producing"],
+      "levels": [3, 4, 5],
+      "rounds": 1,
+      "answerTypes": ["tap", "text", "voice"],
+      "items": { "places": ["services.bank-counter"], "dialogues": ["services.bank.take-out-cash"] },
+      "prompts": { "characterTurn": "roleplay.character.v1" },
+      "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 }
+    }
+  ],
+  "texts": [
+    {
+      "id": "services.bank.opening-hours",
+      "title": "Opening hours",
+      "kind": "everyday",
+      "source": "own",
+      "topics": ["bank", "time"],
+      "sentences": [ { "text": "Open Monday to Friday, 9 to 5." }, { "text": "Saturday 9 to 12. Closed on Sunday." } ],
+      "questions": [ { "type": "yes-no", "prompt": "Is the bank open on Sunday?", "answer": false } ],
+      "tags": { "age": ["adult", "older-adult", "teen"], "level": 4 }
+    }
+  ],
+  "dialogues": [
+    {
+      "id": "services.bank.take-out-cash",
+      "title": "Take out cash",
+      "place": "services.bank-counter",
+      "roles": { "user": "customer", "character": "bank-employee", "characterEntity": "services.bank.employee", "switchable": true },
+      "goal": { "text": "Take out 50 pounds.", "slots": [ { "name": "amount", "type": "amount", "value": 50 }, { "name": "card", "type": "yes-no" } ] },
+      "scaffolds": ["sentences", "key-words", "free"],
+      "steps": [
+        { "id": "greet", "speaker": "character", "line": "Hello! How can I help?", "next": "ask" },
+        { "id": "ask", "speaker": "user", "fills": ["amount"], "choices": ["I'd like to take out 50 pounds.", "Can I have 50 pounds, please?"], "keyWords": ["take out", "50 pounds"], "next": "card" },
+        { "id": "card", "speaker": "character", "line": "Of course. Do you have your card?", "next": "give-card" },
+        { "id": "give-card", "speaker": "user", "fills": ["card"], "choices": ["Yes, here it is.", "Yes."], "keyWords": ["yes", "card"], "next": "done" },
+        { "id": "done", "speaker": "character", "line": "Here is your money. Have a nice day!" }
+      ],
+      "success": { "allSlots": true, "endStep": "done" },
+      "tags": { "age": ["adult", "older-adult", "teen"], "level": 3 }
+    }
+  ]
+}

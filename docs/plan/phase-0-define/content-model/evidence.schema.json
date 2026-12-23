@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lumiere.local/schemas/evidence.schema.json",
+  "title": "Lumiere evidence record",
+  "description": "One record per answered round, written by every activity in the same shape (runtime data, not authored content). Stored on the device (ADR 0004).",
+  "type": "object",
+  "required": ["schemaVersion", "id", "learner", "time", "activity", "activityType", "skill", "outcome", "cueStep", "responseMs", "answerType", "trained", "view", "platform"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "description": "Unique record id" },
+    "learner": { "type": "string" },
+    "time": { "type": "string", "format": "date-time" },
+    "session": { "type": "string" },
+    "activity": { "type": "string", "description": "Activity definition id" },
+    "activityType": { "type": "string" },
+    "mode": { "enum": ["producing", "understanding"] },
+    "skill": { "enum": ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"] },
+    "level": { "type": "integer", "minimum": 1, "maximum": 6 },
+    "lexicon": { "type": "string", "description": "Lexicon id of the target word, when there is one" },
+    "outcome": { "enum": ["correct", "close", "not-yet", "skipped"] },
+    "cueStep": { "type": "integer", "minimum": 0, "maximum": 5, "description": "0 = no cue … 5 = whole word given" },
+    "helpBy": { "enum": ["none", "user-asked", "offered-after-pause", "stepped-in-after-tries"] },
+    "tries": { "type": "integer", "minimum": 1 },
+    "responseMs": { "type": "integer", "minimum": 0 },
+    "answerType": { "enum": ["tap", "picture", "text", "voice", "hand"] },
+    "given": { "type": "string", "description": "What the user typed, or the recognised words" },
+    "spellingSlips": { "type": "integer", "minimum": 0 },
+    "pronunciation": { "type": "object", "additionalProperties": false, "properties": {
+      "wordCheck": { "enum": ["correct", "close", "different"] },
+      "flaggedPhoneme": { "type": "string" },
+      "vowelDistance": { "type": "number", "minimum": 0 },
+      "pitchMatch": { "type": "number", "minimum": 0, "maximum": 1 } } },
+    "trained": { "type": "boolean", "description": "true if this word was practised before (for transfer measures)" },
+    "view": { "enum": ["3d", "first-person", "ar", "real", "headset"] },
+    "platform": { "enum": ["pc", "tablet", "phone", "headset"] }
+  }
+}

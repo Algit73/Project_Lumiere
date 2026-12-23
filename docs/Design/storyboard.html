@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumiere Storyboard</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --surface: #ffffff; --surface-2: #efece5; --text: #23252b; --muted: #6b6e76;
+    --line: #dcd8cf; --accent: #5b7cfa; --accent-soft: #e6ebff;
+    --s-idea: #9aa0aa; --s-sketch: #e0a43a; --s-mock: #5b7cfa; --s-approved: #3ea37a; --s-built: #2f6f57;
+    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16181d; --surface: #1f2228; --surface-2: #272a31; --text: #e9e9ec; --muted: #9a9ea8;
+      --line: #33363e; --accent: #8aa2ff; --accent-soft: #2a3150; --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16181d; --surface: #1f2228; --surface-2: #272a31; --text: #e9e9ec; --muted: #9a9ea8;
+    --line: #33363e; --accent: #8aa2ff; --accent-soft: #2a3150; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 20px 16px 8px; max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px; max-width: 1200px; margin: 0 auto;
+        position: sticky; top: 0; background: var(--bg); z-index: 2; border-bottom: 1px solid var(--line); }
+  nav button { border: 1px solid var(--line); background: var(--surface); color: var(--text);
+               padding: 6px 12px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 13px; }
+  nav button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  nav .sep { width: 1px; background: var(--line); margin: 0 4px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  section.phase { margin-bottom: 28px; }
+  .phase-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .phase-id { background: var(--accent-soft); color: var(--accent); font-weight: 700; border-radius: 8px;
+              padding: 2px 9px; font-size: 13px; }
+  .phase-head h2 { font-size: 18px; margin: 0; }
+  .phase-head .goal { color: var(--muted); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+          box-shadow: var(--shadow); padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .card-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .step { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+            padding: 2px 8px; border-radius: 999px; color: #fff; }
+  .card h3 { font-size: 15px; margin: 0; }
+  .notes { color: var(--muted); font-size: 13px; margin: 0; }
+  .surfaces { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; color: var(--muted); }
+  nav.surf { position: static; border-bottom: none; padding-top: 0; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+  .thumb, .slot { aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: var(--surface-2);
+                  border: 1px dashed var(--line); display: grid; place-items: center; }
+  .thumb { border-style: solid; cursor: zoom-in; padding: 0; }
+  .thumb img, .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slot { color: var(--muted); font-size: 11px; text-align: center; padding: 4px; }
+  .journey { margin-bottom: 28px; }
+  .journey h2 { font-size: 17px; margin: 0 0 10px; }
+  .frames { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+  .frame { flex: 0 0 210px; scroll-snap-align: start; background: var(--surface); border: 1px solid var(--line);
+           border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 6px; position: relative; }
+  .frame .pic img { object-fit: contain; background: var(--surface-2); }
+  .frame .pic { aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--surface-2);
+                display: grid; place-items: center; color: var(--muted); font-size: 12px; cursor: zoom-in; }
+  .frame .num { position: absolute; top: 14px; left: 14px; background: var(--accent); color: #fff; font-size: 12px;
+                font-weight: 700; border-radius: 999px; width: 22px; height: 22px; display: grid; place-items: center; }
+  .frame h3 { font-size: 14px; margin: 0; }
+  .frame p { margin: 0; color: var(--muted); font-size: 12.5px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  dialog { border: none; border-radius: var(--radius); padding: 0; max-width: min(95vw, 1100px); background: var(--surface); color: var(--text); }
+  dialog img { max-width: 100%; max-height: 80vh; display: block; }
+  dialog .cap { padding: 8px 12px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; }
+  dialog button { font: inherit; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 8px; padding: 2px 10px; cursor: pointer; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lumiere Storyboard</h1>
+  <div class="sub">Sketches and mocks connected to the phases and steps in <code>ROADMAP.md</code>. Edit <code>board-data.js</code> to add pictures. <span id="updated"></span></div>
+  <div class="legend" id="legend"></div>
+</header>
+<nav id="nav" aria-label="Views"></nav>
+<nav id="surf" class="surf" aria-label="Surfaces"></nav>
+<main id="main"></main>
+<dialog id="viewer"><img id="viewer-img" alt=""><div class="cap"><span id="viewer-cap"></span><button onclick="document.getElementById('viewer').close()">Close</button></div></dialog>
+
+<script src="board-data.js"></script>
+<script>
+  const STATUS = { idea: "var(--s-idea)", sketch: "var(--s-sketch)", mock: "var(--s-mock)", approved: "var(--s-approved)", built: "var(--s-built)" };
+  const board = window.BOARD || { phases: [], journeys: [] };
+  const main = document.getElementById("main");
+  const nav = document.getElementById("nav");
+  let view = "all";
+  let surface = "any";
+  const SURFACES = { pc: "PC", tablet: "Tablet", portrait: "Phone portrait", landscape: "Phone landscape", ar: "AR (phone, tablet)", headset: "XR headset (last)" };
+  const surfOf = c => c.surfaces || Object.keys(SURFACES);
+
+  document.getElementById("updated").textContent = board.updated ? "Updated " + board.updated + "." : "";
+  document.getElementById("legend").innerHTML = Object.entries(STATUS)
+    .map(([k, c]) => `<span><i class="dot" style="background:${c}"></i>${k}</span>`).join("");
+
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function open(src, caption) {
+    document.getElementById("viewer-img").src = src;
+    document.getElementById("viewer-cap").textContent = caption;
+    document.getElementById("viewer").showModal();
+  }
+  // One click handler for every picture (no inline JavaScript, so titles with quotes are safe).
+  document.addEventListener("click", e => {
+    const el = e.target.closest("[data-src]");
+    if (el) open(el.dataset.src, el.dataset.cap || "");
+  });
+
+  function thumb(src, caption) {
+    return `<button class="thumb" data-src="${esc(src)}" data-cap="${esc(caption)}" title="${esc(src)}">
+      <img src="${esc(src)}" alt="${esc(caption)}" onerror="this.parentElement.classList.add('slot');this.remove()"></button>`;
+  }
+
+  function card(c) {
+    const color = STATUS[c.status] || STATUS.idea;
+    const imgs = (c.images || []).map(src => thumb(src, c.step + " " + c.title)).join("");
+    const slot = `<div class="slot">add a sketch<br>sketches/${esc((c.step || "").toLowerCase())}-….png</div>`;
+    return `<article class="card">
+      <div class="card-top"><span class="step">${esc(c.step)}</span><span class="status" style="background:${color}">${esc(c.status)}</span></div>
+      <h3>${esc(c.title)}</h3>
+      <p class="notes">${esc(c.notes)}</p>
+      <div class="surfaces">${surfOf(c).map(k => `<span class="chip">${esc(SURFACES[k] || k)}</span>`).join("")}</div>
+      <div class="thumbs">${imgs || slot}</div>
+    </article>`;
+  }
+
+  function renderPhases(filter) {
+    return board.phases.filter(p => filter === "all" || p.id === filter).map(p => `
+      <section class="phase">
+        <div class="phase-head"><span class="phase-id">${esc(p.id)}</span><h2>${esc(p.name)}</h2><span class="goal">${esc(p.goal)}</span></div>
+        <div class="grid">${p.cards.filter(c => surface === "any" || surfOf(c).includes(surface)).map(card).join("") || '<p class="empty">No cards yet.</p>'}</div>
+      </section>`).join("");
+  }
+
+  function renderJourneys() {
+    return board.journeys.map(j => `
+      <section class="journey">
+        <h2>${esc(j.title)}</h2>
+        <div class="frames">${j.frames.map((f, i) => `
+          <article class="frame">
+            <span class="num">${i + 1}</span>
+            <div class="pic" ${f.image ? `data-src="${esc(f.image)}" data-cap="${esc(f.title)}"` : ""}>
+              ${f.image ? `<img src="${esc(f.image)}" alt="${esc(f.title)}" onerror="this.remove()">` : "add a frame"}
+            </div>
+            <span class="step">${esc(f.step)}</span>
+            <h3>${esc(f.title)}</h3>
+            <p>${esc(f.caption)}</p>
+          </article>`).join("")}</div>
+      </section>`).join("") || '<p class="empty">No journeys yet.</p>';
+  }
+
+  function render() {
+    main.innerHTML = view === "journeys" ? renderJourneys() : renderPhases(view);
+    nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === view));
+    surfNav.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.surface === surface));
+    try { localStorage.setItem("lumiere-board-view", view); } catch (e) {}
+  }
+
+  const views = [["all", "All phases"], ...board.phases.map(p => [p.id, p.id + " · " + p.name]), ["sep"], ["journeys", "Journeys"]];
+  nav.innerHTML = views.map(([v, label]) => v === "sep" ? '<span class="sep"></span>' : `<button data-view="${esc(v)}">${esc(label)}</button>`).join("");
+  const surfNav = document.getElementById("surf");
+  surfNav.innerHTML = [["any", "All surfaces"], ...Object.entries(SURFACES)].map(([k, l]) => `<button data-surface="${k}">${esc(l)}</button>`).join("");
+  surfNav.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { surface = b.dataset.surface; render(); } });
+  nav.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { view = b.dataset.view; render(); } });
+  try { const saved = localStorage.getItem("lumiere-board-view"); if (saved && views.some(v => v[0] === saved)) view = saved; } catch (e) {}
+  const qv = new URLSearchParams(location.search).get("view"); if (qv && views.some(v => v[0] === qv)) view = qv;
+  render();
+</script>
+</body>
+</html>

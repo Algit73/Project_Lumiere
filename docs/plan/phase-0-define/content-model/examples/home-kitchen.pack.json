@@ -1,0 +1,513 @@
+{
+  "schemaVersion": 1,
+  "scenario": {
+    "id": "home",
+    "name": "Home",
+    "description": "Everyday objects, kitchen and cooking, family, routines.",
+    "tags": {
+      "age": [
+        "adult",
+        "older-adult",
+        "teen"
+      ],
+      "level": 1
+    },
+    "places": [
+      "home.kitchen"
+    ],
+    "views": [
+      "3d",
+      "first-person",
+      "ar"
+    ]
+  },
+  "places": [
+    {
+      "id": "home.kitchen",
+      "name": "Kitchen",
+      "scene": "Scenarios/Home/Kitchen",
+      "anchor": "KitchenRoot",
+      "realWorldScale": 1.0,
+      "tabletopScale": 0.06,
+      "entities": [
+        "home.kitchen.kettle",
+        "home.kitchen.toaster",
+        "home.kitchen.charles"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "id": "home.kitchen.kettle",
+      "kind": "item",
+      "name": "Kettle",
+      "lexicon": "word.kettle",
+      "place": "home.kitchen",
+      "model": "Scenarios/Home/Models/Kettle",
+      "description": "A kettle boils water.",
+      "use": "You boil water in it.",
+      "affordances": [
+        "select",
+        "inspect",
+        "pick-up",
+        "open",
+        "switch-on",
+        "put-down"
+      ],
+      "parts": [
+        {
+          "name": "lid",
+          "lexicon": "word.lid",
+          "node": "Lid"
+        },
+        {
+          "name": "handle",
+          "lexicon": "word.handle",
+          "node": "Handle"
+        },
+        {
+          "name": "switch",
+          "lexicon": "word.switch",
+          "node": "Switch"
+        }
+      ],
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen",
+          "child"
+        ],
+        "level": 2
+      }
+    },
+    {
+      "id": "home.kitchen.toaster",
+      "kind": "item",
+      "name": "Toaster",
+      "lexicon": "word.toaster",
+      "place": "home.kitchen",
+      "model": "Scenarios/Home/Models/Toaster",
+      "description": "A toaster makes toast.",
+      "use": "You make toast with it.",
+      "affordances": [
+        "select",
+        "inspect",
+        "use"
+      ],
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen",
+          "child"
+        ],
+        "level": 2
+      }
+    },
+    {
+      "id": "home.kitchen.charles",
+      "kind": "character",
+      "name": "Charles",
+      "lexicon": "name.charles",
+      "place": "home.kitchen",
+      "model": "Characters/Charles",
+      "description": "Charles lives here and loves cooking.",
+      "affordances": [
+        "select",
+        "talk"
+      ],
+      "character": {
+        "ageRange": "adult",
+        "gender": "male",
+        "creature": "human",
+        "bio": "A friendly man who loves cooking breakfast.",
+        "personality": [
+          "warm",
+          "patient"
+        ],
+        "roles": [
+          "host",
+          "customer"
+        ]
+      },
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen"
+        ],
+        "level": 1
+      }
+    }
+  ],
+  "lexicon": [
+    {
+      "id": "word.kettle",
+      "word": "kettle",
+      "partOfSpeech": "noun",
+      "phonemes": [
+        "k",
+        "ɛ",
+        "t",
+        "əl"
+      ],
+      "syllables": [
+        "ket",
+        "tle"
+      ],
+      "stress": 0,
+      "firstSound": "/k/",
+      "category": "kitchen appliance",
+      "attributes": {
+        "material": "metal",
+        "colour": "blue"
+      },
+      "frequencyBand": 2,
+      "concreteness": 0.97,
+      "definitions": {
+        "1": "You boil water in it.",
+        "3": "A kettle is used to boil water for tea or coffee."
+      },
+      "related": [
+        "word.toaster",
+        "word.lid",
+        "word.handle"
+      ],
+      "picture": "Lexicon/Pictures/kettle",
+      "model": "Scenarios/Home/Models/Kettle",
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen",
+          "child"
+        ],
+        "level": 2
+      }
+    },
+    {
+      "id": "word.toaster",
+      "word": "toaster",
+      "partOfSpeech": "noun",
+      "phonemes": [
+        "t",
+        "oʊ",
+        "s",
+        "t",
+        "ər"
+      ],
+      "syllables": [
+        "toast",
+        "er"
+      ],
+      "stress": 0,
+      "firstSound": "/t/",
+      "category": "kitchen appliance",
+      "frequencyBand": 2,
+      "concreteness": 0.96,
+      "definitions": {
+        "1": "It makes toast."
+      },
+      "related": [
+        "word.kettle"
+      ],
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen",
+          "child"
+        ],
+        "level": 2
+      }
+    },
+    {
+      "id": "word.lid",
+      "word": "lid",
+      "partOfSpeech": "noun",
+      "phonemes": [
+        "l",
+        "ɪ",
+        "d"
+      ],
+      "syllables": [
+        "lid"
+      ],
+      "stress": 0,
+      "firstSound": "/l/",
+      "category": "part",
+      "frequencyBand": 2,
+      "definitions": {
+        "1": "The top that closes it."
+      },
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen",
+          "child"
+        ],
+        "level": 2
+      }
+    },
+    {
+      "id": "word.handle",
+      "word": "handle",
+      "partOfSpeech": "noun",
+      "phonemes": [
+        "h",
+        "æ",
+        "n",
+        "d",
+        "əl"
+      ],
+      "syllables": [
+        "han",
+        "dle"
+      ],
+      "stress": 0,
+      "firstSound": "/h/",
+      "category": "part",
+      "frequencyBand": 2,
+      "definitions": {
+        "1": "The part you hold."
+      },
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen",
+          "child"
+        ],
+        "level": 2
+      }
+    },
+    {
+      "id": "word.switch",
+      "word": "switch",
+      "partOfSpeech": "noun",
+      "phonemes": [
+        "s",
+        "w",
+        "ɪ",
+        "tʃ"
+      ],
+      "syllables": [
+        "switch"
+      ],
+      "stress": 0,
+      "firstSound": "/s/",
+      "category": "part",
+      "frequencyBand": 2,
+      "definitions": {
+        "1": "You press it to turn it on."
+      },
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen",
+          "child"
+        ],
+        "level": 2
+      }
+    },
+    {
+      "id": "name.charles",
+      "word": "Charles",
+      "partOfSpeech": "name",
+      "phonemes": [
+        "tʃ",
+        "ɑː",
+        "l",
+        "z"
+      ],
+      "syllables": [
+        "Charles"
+      ],
+      "stress": 0,
+      "firstSound": "/tʃ/",
+      "category": "person",
+      "frequencyBand": 3,
+      "definitions": {
+        "1": "Charles lives in the house."
+      },
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen"
+        ],
+        "level": 1
+      }
+    },
+    {
+      "id": "word.milk",
+      "word": "milk",
+      "partOfSpeech": "noun",
+      "phonemes": [
+        "m",
+        "ɪ",
+        "l",
+        "k"
+      ],
+      "syllables": [
+        "milk"
+      ],
+      "stress": 0,
+      "firstSound": "/m/",
+      "category": "food",
+      "frequencyBand": 1,
+      "definitions": {
+        "1": "You can buy milk at the shop."
+      },
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen",
+          "child"
+        ],
+        "level": 1
+      }
+    },
+    {
+      "id": "word.bread",
+      "word": "bread",
+      "partOfSpeech": "noun",
+      "phonemes": [
+        "b",
+        "r",
+        "ɛ",
+        "d"
+      ],
+      "syllables": [
+        "bread"
+      ],
+      "stress": 0,
+      "firstSound": "/b/",
+      "category": "food",
+      "frequencyBand": 1,
+      "definitions": {
+        "1": "You can buy bread at the shop."
+      },
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen",
+          "child"
+        ],
+        "level": 1
+      }
+    }
+  ],
+  "activities": [
+    {
+      "id": "home.naming.kitchen",
+      "type": "naming",
+      "title": "Name kitchen things",
+      "skills": {
+        "primary": "S1",
+        "also": [
+          "S5",
+          "S6"
+        ]
+      },
+      "modes": [
+        "producing",
+        "understanding"
+      ],
+      "levels": [
+        1,
+        2,
+        3
+      ],
+      "rounds": 5,
+      "answerTypes": [
+        "tap",
+        "picture",
+        "text",
+        "voice"
+      ],
+      "choices": 4,
+      "items": {
+        "places": [
+          "home.kitchen"
+        ],
+        "categories": [
+          "kitchen appliance"
+        ]
+      },
+      "cueLadder": [
+        "use",
+        "category-place",
+        "first-sound",
+        "first-syllable",
+        "whole-word"
+      ],
+      "prompts": {
+        "story": "naming.story.v1",
+        "wrong": "naming.wrong.v1",
+        "fallbackStory": "I am thinking of something in the kitchen."
+      },
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen"
+        ],
+        "level": 2
+      }
+    }
+  ],
+  "texts": [
+    {
+      "id": "home.note.shopping",
+      "title": "A shopping note",
+      "kind": "everyday",
+      "source": "own",
+      "topics": [
+        "shopping",
+        "food"
+      ],
+      "sentences": [
+        {
+          "text": "Buy milk and bread.",
+          "words": [
+            "word.milk",
+            "word.bread"
+          ]
+        },
+        {
+          "text": "The shop closes at six."
+        }
+      ],
+      "questions": [
+        {
+          "type": "choice",
+          "prompt": "What do you need to buy?",
+          "options": [
+            "milk and bread",
+            "tea and sugar"
+          ],
+          "answer": "milk and bread"
+        },
+        {
+          "type": "yes-no",
+          "prompt": "Does the shop close at six?",
+          "answer": true
+        }
+      ],
+      "tags": {
+        "age": [
+          "adult",
+          "older-adult",
+          "teen"
+        ],
+        "level": 4
+      }
+    }
+  ]
+}
